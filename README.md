@@ -1,0 +1,108 @@
+# TTLock Monitor for Homey Pro
+
+See who opened your TTLock lock, how and when. Optionally, open it with a PIN from a Homey dashboard.
+
+This is a community app. It is not made or endorsed by TTLock, and it is not in the Homey App Store.
+
+<img src="widgets/keypad/preview-dark.png" alt="Lock keypad widget" width="260">
+
+## What it does
+
+- Shows the last event, who caused it, when, and the battery level.
+- Starts Flows when the lock is opened, when access is denied, or when the lock raises an alert.
+- Writes these events to the Homey Timeline, and also when the lock or its gateway goes offline.
+- Opens the lock from the **Lock keypad** widget, only with a PIN and only if you create one. There is no Flow card to open the lock.
+
+It does not lock the door or show whether it is locked.
+
+## What you need
+
+- A Homey Pro with firmware 12.3.0 or newer.
+- A TTLock lock with a TTLock gateway, such as the G2. Locks with built-in Wi-Fi should also work.
+- An account in the TTLock phone app, with the lock already added.
+- A free TTLock developer key (Client ID and Client Secret), explained below.
+- A computer with [Node.js](https://nodejs.org) and Git, to install the app.
+
+## 1. Get a Client ID and Client Secret
+
+TTLock requires a key for every application that uses its cloud. The free Basic version is enough.
+
+1. Open [euopen.ttlock.com](https://euopen.ttlock.com), choose **Register** and create a developer account. It is separate from your TTLock phone app account.
+2. Log in, open [euopen.ttlock.com/manager](https://euopen.ttlock.com/manager) and choose **Create application**. Pick any name and logo, select **Web**, and describe it, for example: *Homey app to see my lock's battery and access records*.
+3. Wait until its status is **Approved**. This can take from minutes to a few days.
+4. Open the approved application and copy the `client_id`. Choose **View client_secret** and copy it too.
+
+Keep the Client Secret private. Do not post it in issues or forum topics.
+
+## 2. Install the app
+
+```bash
+npm install --global homey
+homey login
+git clone https://github.com/gpmachado/com.gpm.ttlock.git
+cd com.gpm.ttlock
+homey app install
+```
+
+If you have more than one Homey, choose one first with `homey select`.
+
+## 3. Connect your lock
+
+1. In Homey, open the settings of the **TTLock Monitor** app, paste the Client ID and Client Secret and choose **Check and save**.
+2. Add a new device, choose **TTLock Monitor** and sign in with your **TTLock phone app** account, not the developer account.
+3. Select your lock.
+
+## 4. Open with a PIN (optional)
+
+1. In the app's settings, under **Open with a PIN**, enter your TTLock account and password and a new 6-digit PIN.
+2. In the TTLock phone app, make sure **Remote Unlock** is on for the lock.
+3. Add the **Lock keypad** widget to a Homey dashboard and choose the lock in the widget's settings.
+
+After 5 wrong PINs the keypad is blocked for 15 minutes. **Turn off opening** in the app's settings removes the PIN.
+
+Openings from the keypad appear as *remotely through the gateway*, under the TTLock account that Homey uses. There is one PIN for everyone.
+
+## Good to know
+
+- **Delay:** the app checks for events every 2 minutes, and TTLock itself can take a while to publish them. Expect a few minutes, not an instant alert.
+- **API limit:** the free key allows 30,000 calls per month. One lock checked every 2 minutes uses about 26,000. With more locks, set a longer interval in each device's settings.
+- **Tested with:** one cabinet lock and a G2 gateway. Other TTLock locks use the same cloud API, but have only been simulated. Reports are welcome.
+
+## Privacy and security
+
+- Your TTLock password is used once to sign in and is not stored.
+- The Client ID, Client Secret and access tokens are stored on your Homey. The app only connects to TTLock's cloud (`euapi.ttlock.com`).
+- The PIN is stored only as a salted hash.
+- Passcodes and card numbers returned by TTLock are discarded.
+- Anyone who administers your Homey can change its apps, so do not rely on the PIN alone for very sensitive items.
+
+## Problems
+
+| Message | What to do |
+| --- | --- |
+| TTLock did not accept the Client ID or Client Secret | Check that the application is **Approved**, then copy both values again |
+| TTLock did not accept the account or password | Use the TTLock phone app account, not the developer account |
+| The TTLock gateway is offline | Check the gateway's power and Wi-Fi |
+| Turn on Remote Unlock for this lock | Turn it on in the lock's settings in the TTLock phone app |
+| The gateway or the lock is busy | Wait a moment and try again |
+
+To follow the app's log on your computer, run this in the project folder:
+
+```bash
+npm run debug
+```
+
+## Development
+
+```bash
+npm test
+homey app validate --level publish
+```
+
+`homey app run` removes the app from Homey when you stop it with Ctrl+C. Run `homey app install` afterwards to put it back.
+
+## Credits and license
+
+The [hass-ttlock](https://github.com/jbergler/hass-ttlock) project (MIT) was a reference for the TTLock cloud API and for the meaning of some event codes.
+
+The code is released under the [MIT License](LICENSE). TTLock and its logos belong to their owner and are not covered by that license.
