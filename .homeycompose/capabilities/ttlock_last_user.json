@@ -1,0 +1,9 @@
+{
+  "type": "string",
+  "title": { "en": "Last user" },
+  "getable": true,
+  "setable": false,
+  "insights": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/user.svg"
+}

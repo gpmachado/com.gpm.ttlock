@@ -1,0 +1,141 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <script type="text/javascript" src="/homey.js" data-origin="settings"></script>
+</head>
+<body>
+  <header class="homey-header">
+    <h1 class="homey-title" data-i18n="settings.title"></h1>
+    <p class="homey-subtitle" data-i18n="settings.intro"></p>
+  </header>
+
+  <ol>
+    <li data-i18n="settings.step1"></li>
+    <li data-i18n="settings.step2"></li>
+    <li data-i18n="settings.step3"></li>
+    <li data-i18n="settings.step4"></li>
+  </ol>
+  <button id="portal" class="homey-button-secondary-shadow-full" type="button" data-i18n="settings.portal"></button>
+
+  <form id="form" class="homey-form">
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="clientId" data-i18n="settings.clientId"></label>
+      <input class="homey-form-input" id="clientId" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="clientSecret" data-i18n="settings.clientSecret"></label>
+      <input class="homey-form-input" id="clientSecret" type="password" autocomplete="off">
+    </div>
+    <button id="submit" class="homey-button-primary-full" type="submit" data-i18n="settings.submit"></button>
+  </form>
+  <p data-i18n="settings.note"></p>
+
+  <h2 class="homey-title" data-i18n="pin.title"></h2>
+  <p data-i18n="pin.intro"></p>
+  <p data-i18n="pin.warning"></p>
+  <p><strong id="pinState"></strong></p>
+  <form id="pinForm" class="homey-form">
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="username" data-i18n="pin.username"></label>
+      <input class="homey-form-input" id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+    </div>
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="password" data-i18n="pin.password"></label>
+      <input class="homey-form-input" id="password" type="password" autocomplete="off">
+    </div>
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="pin" data-i18n="pin.pin"></label>
+      <input class="homey-form-input" id="pin" type="password" autocomplete="off" inputmode="numeric" maxlength="6">
+    </div>
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="repeat" data-i18n="pin.repeat"></label>
+      <input class="homey-form-input" id="repeat" type="password" autocomplete="off" inputmode="numeric" maxlength="6">
+    </div>
+    <button id="pinSubmit" class="homey-button-primary-full" type="submit" data-i18n="pin.submit"></button>
+  </form>
+  <button id="pinClear" class="homey-button-danger-full" type="button" data-i18n="pin.clear" hidden></button>
+
+  <script type="text/javascript">
+    function onHomeyReady(Homey) {
+      var clientId = document.getElementById('clientId');
+      var clientSecret = document.getElementById('clientSecret');
+      var submit = document.getElementById('submit');
+
+      document.getElementById('portal').addEventListener('click', function () {
+        Homey.openURL('https://euopen.ttlock.com');
+      });
+
+      function load() {
+        Homey.api('GET', '/key', null, function (err, key) {
+          if (err) return Homey.alert(err.message || String(err));
+          clientId.value = key.clientId;
+          clientSecret.value = '';
+          clientSecret.placeholder = key.saved ? Homey.__('settings.savedSecret') : '';
+        });
+      }
+
+      document.getElementById('form').addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (submit.disabled) return;
+        submit.disabled = true;
+        submit.textContent = Homey.__('settings.busy');
+        Homey.api('PUT', '/key', {
+          clientId: clientId.value,
+          clientSecret: clientSecret.value,
+        }, function (err) {
+          submit.disabled = false;
+          submit.textContent = Homey.__('settings.submit');
+          if (err) return Homey.alert(err.message || String(err));
+          load();
+          Homey.alert(Homey.__('settings.done'));
+        });
+      });
+
+      var pinSubmit = document.getElementById('pinSubmit');
+      var pinClear = document.getElementById('pinClear');
+      var value = function (id) { return document.getElementById(id).value; };
+
+      function loadPin() {
+        Homey.api('GET', '/pin', null, function (err, pin) {
+          if (err) return Homey.alert(err.message || String(err));
+          document.getElementById('pinState').textContent = Homey.__(pin.enabled ? 'pin.on' : 'pin.off');
+          pinClear.hidden = !pin.enabled;
+        });
+      }
+
+      document.getElementById('pinForm').addEventListener('submit', function (event) {
+        event.preventDefault();
+        if (pinSubmit.disabled) return;
+        if (value('pin') !== value('repeat')) return Homey.alert(Homey.__('pin.mismatch'));
+        pinSubmit.disabled = true;
+        pinSubmit.textContent = Homey.__('pin.busy');
+        Homey.api('PUT', '/pin', {
+          username: value('username'),
+          password: value('password'),
+          pin: value('pin'),
+        }, function (err) {
+          pinSubmit.disabled = false;
+          pinSubmit.textContent = Homey.__('pin.submit');
+          if (err) return Homey.alert(err.message || String(err));
+          ['password', 'pin', 'repeat'].forEach(function (id) { document.getElementById(id).value = ''; });
+          loadPin();
+          Homey.alert(Homey.__('pin.done'));
+        });
+      });
+
+      pinClear.addEventListener('click', function () {
+        Homey.api('DELETE', '/pin', null, function (err) {
+          if (err) return Homey.alert(err.message || String(err));
+          loadPin();
+          Homey.alert(Homey.__('pin.cleared'));
+        });
+      });
+
+      load();
+      loadPin();
+      Homey.ready();
+    }
+  </script>
+</body>
+</html>

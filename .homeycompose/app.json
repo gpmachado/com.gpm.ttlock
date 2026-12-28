@@ -1,0 +1,54 @@
+{
+  "id": "com.gpm.ttlock",
+  "version": "0.1.0",
+  "compatibility": ">=12.3.0",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "TTLock Monitor"
+  },
+  "description": {
+    "en": "See who opened your TTLock lock, and when"
+  },
+  "category": [
+    "security"
+  ],
+  "brandColor": "#007AFF",
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Gabriel"
+  },
+  "api": {
+    "getLog": {
+      "method": "GET",
+      "path": "/log"
+    },
+    "getKey": {
+      "method": "GET",
+      "path": "/key"
+    },
+    "setKey": {
+      "method": "PUT",
+      "path": "/key"
+    },
+    "getPin": {
+      "method": "GET",
+      "path": "/pin"
+    },
+    "setPin": {
+      "method": "PUT",
+      "path": "/pin"
+    },
+    "clearPin": {
+      "method": "DELETE",
+      "path": "/pin"
+    }
+  }
+}

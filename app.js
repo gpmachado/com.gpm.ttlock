@@ -1,0 +1,171 @@
+'use strict';
+
+const Homey = require('homey');
+const { TTLockClient, TTLockError } = require('./lib/TTLockClient');
+const { PinGuard } = require('./lib/PinGuard');
+
+const LOG_SIZE = 300;
+// Failures that need their own explanation when opening.
+const UNLOCK_ERRORS = { '-2012': 'gateway', '-3002': 'gateway', '-3003': 'busy', '-3037': 'busy', '-4043': 'remote_off' };
+
+class TTLockApp extends Homey.App {
+
+  async onInit() {
+    this.clients = new Map();
+    this.logLines = [];
+    this.calls = 0;
+    this.pin = new PinGuard(this.homey.settings);
+    this.homey.dashboards.getWidget('keypad').registerSettingAutocompleteListener('lock', async query => {
+      return this.getLocks().filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()));
+    });
+    this.debug(`App started, version ${this.homey.manifest.version}`);
+  }
+
+  /** Keeps recent lines for "npm run debug". Never pass secrets or user names. */
+  debug(text) {
+    this.log(text);
+    this.logLines.push({ time: Date.now(), text });
+    if (this.logLines.length > LOG_SIZE) this.logLines.shift();
+  }
+
+  _onCall(path, ms, err) {
+    this.calls++;
+    const result = err ? `FAILED ${err.kind} ${err.code || ''} ${err.message}` : 'ok';
+    this.debug(`TTLock ${path} ${result} (${ms} ms, ${this.calls} calls since start)`);
+  }
+
+  /** The user's own TTLock developer key, entered on the settings page. */
+  get credentials() {
+    const key = this.homey.settings.get('key');
+    if (!key) throw new TTLockError('no_key', 'No developer key');
+    return key;
+  }
+
+  /** What the settings page may see: never the secret. */
+  getKey() {
+    const key = this.homey.settings.get('key');
+    return { clientId: key ? key.clientId : '', saved: Boolean(key) };
+  }
+
+  /** Saves the key only if TTLock accepts it. */
+  async setKey({ clientId, clientSecret }) {
+    const key = { clientId: String(clientId || '').trim(), clientSecret: String(clientSecret || '').trim() };
+    if (!key.clientId || !key.clientSecret) throw new Error(this.homey.__('settings.missing'));
+    try {
+      await TTLockClient.checkKey(this._clientOptions(key));
+    } catch (err) {
+      throw new Error(this.errorMessage(err));
+    }
+    this.homey.settings.set('key', key);
+    // Rebuilt with the new key on the next check. Tokens stay valid for the same Client ID.
+    this.clients.clear();
+    this.debug('Developer key saved');
+  }
+
+  getLocks() {
+    return this.homey.drivers.getDriver('lock').getDevices()
+      .map(device => ({ id: device.getData().id, name: device.getName() }));
+  }
+
+  /** Needs the TTLock password of an account in use, so Homey access alone cannot set a PIN. */
+  async setPin({ username, password, pin }) {
+    if (!username || !password) throw new Error(this.homey.__('login.missing'));
+    if (!PinGuard.isValid(pin)) throw new Error(this.homey.__('pin.invalid'));
+    if (PinGuard.isWeak(pin)) throw new Error(this.homey.__('pin.weak'));
+    let client;
+    try {
+      client = await this.login({ username, password });
+    } catch (err) {
+      throw new Error(this.errorMessage(err));
+    }
+    if (!(this.homey.settings.get('accounts') || {})[client.account.uid]) {
+      throw new Error(this.homey.__('pin.other_account'));
+    }
+    // Signing in may have replaced the tokens in use.
+    this.saveClient(client);
+    await this.pin.set(pin);
+    this.debug('PIN set, opening is on');
+  }
+
+  clearPin() {
+    this.pin.clear();
+    this.debug('PIN removed, opening is off');
+  }
+
+  /** The only way to open a lock. Returns { ok, message, blockedUntil } for the keypad. */
+  async unlock({ lockId, pin }) {
+    const device = this.homey.drivers.getDriver('lock').getDevices()
+      .find(candidate => candidate.getData().id === lockId);
+    const fail = message => ({ ok: false, message, blockedUntil: this.pin.blockedUntil });
+    if (!device) return fail(this.homey.__('keypad.no_lock'));
+
+    const result = await this.pin.verify(pin);
+    this.debug(`Keypad: PIN ${result}`);
+    if (result === 'now_blocked') await device.notify('pin_blocked');
+    if (result !== 'ok') return fail(this.homey.__(`keypad.${result === 'now_blocked' ? 'blocked' : result}`));
+
+    try {
+      await device.unlock();
+      return { ok: true, message: this.homey.__('keypad.opened') };
+    } catch (err) {
+      if (UNLOCK_ERRORS[err.code]) err.kind = UNLOCK_ERRORS[err.code];
+      return fail(this.errorMessage(err));
+    }
+  }
+
+  _clientOptions(credentials = this.credentials) {
+    return { credentials, host: this.host, onCall: (...args) => this._onCall(...args) };
+  }
+
+  /** Signs in without storing anything. The password is not kept. */
+  async login({ username, password }) {
+    return TTLockClient.login({ username: username.trim(), password }, this._clientOptions());
+  }
+
+  /** Stores a signed-in account and returns its id. */
+  saveClient(client) {
+    const id = String(client.account.uid);
+    client.onTokens = account => this._store(id, account);
+    this._store(id, client.account);
+    this.clients.set(id, client);
+    return id;
+  }
+
+  getClient(id) {
+    if (!this.clients.has(id)) {
+      const account = (this.homey.settings.get('accounts') || {})[id];
+      if (!account) return null;
+      this.clients.set(id, new TTLockClient({
+        ...this._clientOptions(),
+        account,
+        onTokens: updated => this._store(id, updated),
+      }));
+    }
+    return this.clients.get(id);
+  }
+
+  /** Forgets accounts that no lock uses any more. */
+  pruneAccounts(usedIds) {
+    const accounts = this.homey.settings.get('accounts') || {};
+    for (const id of Object.keys(accounts)) {
+      if (usedIds.includes(id)) continue;
+      delete accounts[id];
+      this.clients.delete(id);
+    }
+    this.homey.settings.set('accounts', accounts);
+  }
+
+  _store(id, account) {
+    const accounts = this.homey.settings.get('accounts') || {};
+    this.homey.settings.set('accounts', { ...accounts, [id]: account });
+  }
+
+  errorMessage(err) {
+    if (!err.kind) return err.message;
+    const text = this.homey.__(`error.${err.kind}`);
+    return err.kind === 'api' ? `${text}: ${err.message}` : text;
+  }
+
+}
+
+module.exports = TTLockApp;

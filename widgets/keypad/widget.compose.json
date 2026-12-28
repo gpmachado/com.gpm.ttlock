@@ -1,0 +1,11 @@
+{
+  "name": { "en": "Lock keypad" },
+  "height": 372,
+  "settings": [
+    { "id": "lock", "type": "autocomplete", "title": { "en": "Lock" } }
+  ],
+  "api": {
+    "getStatus": { "method": "GET", "path": "/" },
+    "unlock": { "method": "POST", "path": "/unlock" }
+  }
+}

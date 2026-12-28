@@ -1,0 +1,91 @@
+{
+  "login": {
+    "title": "Connect to TTLock",
+    "intro": "Use the same account as in the TTLock phone app.",
+    "username": "Email or phone (+55...)",
+    "password": "Password",
+    "privacy": "Your password is used once and is not stored.",
+    "submit": "Connect",
+    "busy": "Connecting...",
+    "missing": "Enter your account and password."
+  },
+  "error": {
+    "no_key": "First enter your TTLock Client ID and Client Secret in this app's settings in Homey.",
+    "client": "TTLock did not accept the Client ID or Client Secret. Check them in this app's settings in Homey.",
+    "credentials": "TTLock did not accept the account or password. Use the TTLock phone app account, not the developer portal account.",
+    "session": "The TTLock session is no longer valid. Repair this device to sign in again.",
+    "network": "Could not reach the TTLock cloud.",
+    "limit": "The TTLock API call limit was reached. Trying again later.",
+    "gone": "This TTLock account no longer has access to the lock.",
+    "wrong_account": "This lock is not in that TTLock account.",
+    "api": "TTLock returned an error",
+    "gateway": "The TTLock gateway is offline. Check its power and Wi-Fi.",
+    "busy": "The gateway or the lock is busy. Try again in a moment.",
+    "remote_off": "Turn on Remote Unlock for this lock in the TTLock phone app."
+  },
+  "event": {
+    "opened": "Opened: __method__",
+    "denied": "Access denied: __method__",
+    "alert": "Alert: __method__",
+    "locked": "Locked: __method__",
+    "other": "__method__"
+  },
+  "notification": {
+    "opened": "**__lock__** was opened by **__user__** (__method__) at __time__",
+    "denied": "**__lock__** denied access: __method__ (__user__) at __time__",
+    "alert": "**__lock__** alert: __method__ at __time__",
+    "unavailable": "**__lock__** is unavailable: __reason__",
+    "available": "**__lock__** is available again",
+    "pin_blocked": "**__lock__** keypad is blocked for 15 minutes after 5 wrong PINs"
+  },
+  "unknown_user": "Unknown",
+  "settings": {
+    "title": "TTLock developer key",
+    "intro": "TTLock requires a free developer key. You only need to do this once.",
+    "step1": "Open the TTLock Open Platform with the button below. Choose Register and create a developer account. It is separate from your TTLock phone app account.",
+    "step2": "Log in, open euopen.ttlock.com/manager and choose Create application. Pick any name and logo, select Web and describe it, for example: Homey app to see my lock's battery and access records.",
+    "step3": "Wait until its status is Approved, which can take from minutes to a few days. The free Basic version is enough.",
+    "step4": "Open the approved application. Copy client_id, choose View client_secret and copy it too, then paste both below.",
+    "clientId": "Client ID",
+    "clientSecret": "Client Secret",
+    "savedSecret": "Saved. Fill in only to change the key.",
+    "submit": "Check and save",
+    "busy": "Checking...",
+    "missing": "Fill in both the Client ID and the Client Secret.",
+    "done": "TTLock accepted the key and it was saved. You can now add your lock.",
+    "note": "The key is stored on your Homey. The free version allows 30,000 API calls per month.",
+    "portal": "Open euopen.ttlock.com"
+  },
+  "keypad": {
+    "enter": "Enter PIN",
+    "opening": "Opening...",
+    "opened": "Opened",
+    "wrong": "Wrong PIN",
+    "blocked": "Blocked after 5 wrong PINs",
+    "off": "Create a PIN in the TTLock Monitor app settings to open from here",
+    "no_lock": "Choose a lock in the widget settings",
+    "failed": "No answer from Homey",
+    "open": "Open",
+    "erase": "Erase"
+  },
+  "pin": {
+    "title": "Open with a PIN",
+    "intro": "Optional. Creates a 6-digit PIN for the keypad widget. Without a PIN, this app cannot open the lock.",
+    "warning": "Anyone who administers this Homey can change its apps, so do not rely on the PIN alone for very sensitive items.",
+    "on": "Opening with a PIN is on.",
+    "off": "Opening with a PIN is off.",
+    "username": "TTLock account (email or phone)",
+    "password": "TTLock password",
+    "pin": "New 6-digit PIN",
+    "repeat": "Repeat the PIN",
+    "submit": "Save PIN",
+    "clear": "Turn off opening",
+    "busy": "Checking...",
+    "done": "PIN saved. Add the keypad widget to a Homey dashboard.",
+    "cleared": "PIN removed. This app can no longer open the lock.",
+    "invalid": "The PIN must have exactly 6 digits.",
+    "weak": "Choose a PIN that is harder to guess.",
+    "mismatch": "The two PINs are different.",
+    "other_account": "Use the TTLock account of a lock that is already in Homey."
+  }
+}

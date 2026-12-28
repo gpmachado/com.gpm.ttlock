@@ -1,0 +1,10 @@
+{
+  "name": "homey-ttlock",
+  "version": "0.1.0",
+  "private": true,
+  "main": "app.js",
+  "scripts": {
+    "test": "node --test test/*.test.js",
+    "debug": "node scripts/debug.js"
+  }
+}

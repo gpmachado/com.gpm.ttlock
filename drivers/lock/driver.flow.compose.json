@@ -1,0 +1,195 @@
+{
+  "triggers": [
+    {
+      "id": "lock_opened",
+      "title": {
+        "en": "The lock was opened"
+      },
+      "titleFormatted": {
+        "en": "The lock was opened with [[method]]"
+      },
+      "hint": {
+        "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+      },
+      "tokens": [
+        {
+          "name": "user",
+          "type": "string",
+          "title": {
+            "en": "User"
+          },
+          "example": {
+            "en": "Alex"
+          }
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "title": {
+            "en": "Method"
+          },
+          "example": {
+            "en": "card"
+          }
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "title": {
+            "en": "Time"
+          },
+          "example": {
+            "en": "27/12, 22:10"
+          }
+        }
+      ],
+      "args": [
+        {
+          "name": "method",
+          "type": "dropdown",
+          "title": {
+            "en": "Method"
+          },
+          "values": [
+            {
+              "id": "any",
+              "title": {
+                "en": "any method"
+              }
+            },
+            {
+              "id": "card",
+              "title": {
+                "en": "a card"
+              }
+            },
+            {
+              "id": "app",
+              "title": {
+                "en": "the phone app"
+              }
+            },
+            {
+              "id": "gateway",
+              "title": {
+                "en": "the gateway (remotely)"
+              }
+            },
+            {
+              "id": "passcode",
+              "title": {
+                "en": "a passcode"
+              }
+            },
+            {
+              "id": "fingerprint",
+              "title": {
+                "en": "a fingerprint"
+              }
+            },
+            {
+              "id": "remote",
+              "title": {
+                "en": "a remote control"
+              }
+            },
+            {
+              "id": "key",
+              "title": {
+                "en": "a mechanical key"
+              }
+            },
+            {
+              "id": "other",
+              "title": {
+                "en": "something else"
+              }
+            }
+          ]
+        }
+      ]
+    },
+    {
+      "id": "access_denied",
+      "title": {
+        "en": "Access was denied"
+      },
+      "hint": {
+        "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+      },
+      "tokens": [
+        {
+          "name": "user",
+          "type": "string",
+          "title": {
+            "en": "User"
+          },
+          "example": {
+            "en": "Alex"
+          }
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "title": {
+            "en": "Method"
+          },
+          "example": {
+            "en": "deleted card"
+          }
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "title": {
+            "en": "Time"
+          },
+          "example": {
+            "en": "27/12, 22:10"
+          }
+        }
+      ]
+    },
+    {
+      "id": "lock_alert",
+      "title": {
+        "en": "The lock raised an alert"
+      },
+      "hint": {
+        "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+      },
+      "tokens": [
+        {
+          "name": "user",
+          "type": "string",
+          "title": {
+            "en": "User"
+          },
+          "example": {
+            "en": "Alex"
+          }
+        },
+        {
+          "name": "method",
+          "type": "string",
+          "title": {
+            "en": "Method"
+          },
+          "example": {
+            "en": "tampering"
+          }
+        },
+        {
+          "name": "time",
+          "type": "string",
+          "title": {
+            "en": "Time"
+          },
+          "example": {
+            "en": "27/12, 22:10"
+          }
+        }
+      ]
+    }
+  ]
+}

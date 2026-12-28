@@ -1,0 +1,426 @@
+{
+  "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
+  "id": "com.gpm.ttlock",
+  "version": "0.1.0",
+  "compatibility": ">=12.3.0",
+  "sdk": 3,
+  "platforms": [
+    "local"
+  ],
+  "name": {
+    "en": "TTLock Monitor"
+  },
+  "description": {
+    "en": "See who opened your TTLock lock, and when"
+  },
+  "category": [
+    "security"
+  ],
+  "brandColor": "#007AFF",
+  "permissions": [],
+  "images": {
+    "small": "/assets/images/small.png",
+    "large": "/assets/images/large.png",
+    "xlarge": "/assets/images/xlarge.png"
+  },
+  "author": {
+    "name": "Gabriel"
+  },
+  "api": {
+    "getLog": {
+      "method": "GET",
+      "path": "/log"
+    },
+    "getKey": {
+      "method": "GET",
+      "path": "/key"
+    },
+    "setKey": {
+      "method": "PUT",
+      "path": "/key"
+    },
+    "getPin": {
+      "method": "GET",
+      "path": "/pin"
+    },
+    "setPin": {
+      "method": "PUT",
+      "path": "/pin"
+    },
+    "clearPin": {
+      "method": "DELETE",
+      "path": "/pin"
+    }
+  },
+  "flow": {
+    "triggers": [
+      {
+        "id": "lock_opened",
+        "title": {
+          "en": "The lock was opened"
+        },
+        "titleFormatted": {
+          "en": "The lock was opened with [[method]]"
+        },
+        "hint": {
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+        },
+        "tokens": [
+          {
+            "name": "user",
+            "type": "string",
+            "title": {
+              "en": "User"
+            },
+            "example": {
+              "en": "Alex"
+            }
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "title": {
+              "en": "Method"
+            },
+            "example": {
+              "en": "card"
+            }
+          },
+          {
+            "name": "time",
+            "type": "string",
+            "title": {
+              "en": "Time"
+            },
+            "example": {
+              "en": "27/12, 22:10"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          },
+          {
+            "name": "method",
+            "type": "dropdown",
+            "title": {
+              "en": "Method"
+            },
+            "values": [
+              {
+                "id": "any",
+                "title": {
+                  "en": "any method"
+                }
+              },
+              {
+                "id": "card",
+                "title": {
+                  "en": "a card"
+                }
+              },
+              {
+                "id": "app",
+                "title": {
+                  "en": "the phone app"
+                }
+              },
+              {
+                "id": "gateway",
+                "title": {
+                  "en": "the gateway (remotely)"
+                }
+              },
+              {
+                "id": "passcode",
+                "title": {
+                  "en": "a passcode"
+                }
+              },
+              {
+                "id": "fingerprint",
+                "title": {
+                  "en": "a fingerprint"
+                }
+              },
+              {
+                "id": "remote",
+                "title": {
+                  "en": "a remote control"
+                }
+              },
+              {
+                "id": "key",
+                "title": {
+                  "en": "a mechanical key"
+                }
+              },
+              {
+                "id": "other",
+                "title": {
+                  "en": "something else"
+                }
+              }
+            ]
+          }
+        ]
+      },
+      {
+        "id": "access_denied",
+        "title": {
+          "en": "Access was denied"
+        },
+        "hint": {
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+        },
+        "tokens": [
+          {
+            "name": "user",
+            "type": "string",
+            "title": {
+              "en": "User"
+            },
+            "example": {
+              "en": "Alex"
+            }
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "title": {
+              "en": "Method"
+            },
+            "example": {
+              "en": "deleted card"
+            }
+          },
+          {
+            "name": "time",
+            "type": "string",
+            "title": {
+              "en": "Time"
+            },
+            "example": {
+              "en": "27/12, 22:10"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "lock_alert",
+        "title": {
+          "en": "The lock raised an alert"
+        },
+        "hint": {
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+        },
+        "tokens": [
+          {
+            "name": "user",
+            "type": "string",
+            "title": {
+              "en": "User"
+            },
+            "example": {
+              "en": "Alex"
+            }
+          },
+          {
+            "name": "method",
+            "type": "string",
+            "title": {
+              "en": "Method"
+            },
+            "example": {
+              "en": "tampering"
+            }
+          },
+          {
+            "name": "time",
+            "type": "string",
+            "title": {
+              "en": "Time"
+            },
+            "example": {
+              "en": "27/12, 22:10"
+            }
+          }
+        ],
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      }
+    ]
+  },
+  "drivers": [
+    {
+      "name": {
+        "en": "TTLock lock"
+      },
+      "class": "lock",
+      "platforms": [
+        "local"
+      ],
+      "connectivity": [
+        "cloud"
+      ],
+      "capabilities": [
+        "ttlock_last_event",
+        "ttlock_last_user",
+        "ttlock_last_time",
+        "measure_battery"
+      ],
+      "energy": {
+        "batteries": [
+          "OTHER"
+        ]
+      },
+      "images": {
+        "small": "/drivers/lock/assets/images/small.png",
+        "large": "/drivers/lock/assets/images/large.png",
+        "xlarge": "/drivers/lock/assets/images/xlarge.png"
+      },
+      "pair": [
+        {
+          "id": "login"
+        },
+        {
+          "id": "list_devices",
+          "template": "list_devices",
+          "navigation": {
+            "next": "add_devices"
+          }
+        },
+        {
+          "id": "add_devices",
+          "template": "add_devices"
+        }
+      ],
+      "repair": [
+        {
+          "id": "login"
+        }
+      ],
+      "id": "lock",
+      "settings": [
+        {
+          "id": "poll_interval",
+          "type": "number",
+          "label": {
+            "en": "Check for new events every"
+          },
+          "hint": {
+            "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 26,000. With more locks, use a longer interval."
+          },
+          "value": 120,
+          "min": 120,
+          "max": 3600,
+          "units": {
+            "en": "seconds"
+          }
+        },
+        {
+          "id": "notify_opened",
+          "type": "checkbox",
+          "label": {
+            "en": "Notify every time the lock is opened"
+          },
+          "value": true
+        },
+        {
+          "id": "notify_problems",
+          "type": "checkbox",
+          "label": {
+            "en": "Notify denied access and alerts"
+          },
+          "value": true
+        },
+        {
+          "id": "notify_unavailable",
+          "type": "checkbox",
+          "label": {
+            "en": "Notify when the lock becomes unavailable, and when it is back"
+          },
+          "value": true
+        }
+      ]
+    }
+  ],
+  "widgets": {
+    "keypad": {
+      "name": {
+        "en": "Lock keypad"
+      },
+      "height": 372,
+      "settings": [
+        {
+          "id": "lock",
+          "type": "autocomplete",
+          "title": {
+            "en": "Lock"
+          }
+        }
+      ],
+      "api": {
+        "getStatus": {
+          "method": "GET",
+          "path": "/"
+        },
+        "unlock": {
+          "method": "POST",
+          "path": "/unlock"
+        }
+      },
+      "id": "keypad"
+    }
+  },
+  "capabilities": {
+    "ttlock_last_event": {
+      "type": "string",
+      "title": {
+        "en": "Last event"
+      },
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/event.svg"
+    },
+    "ttlock_last_time": {
+      "type": "string",
+      "title": {
+        "en": "Last event time"
+      },
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/time.svg"
+    },
+    "ttlock_last_user": {
+      "type": "string",
+      "title": {
+        "en": "Last user"
+      },
+      "getable": true,
+      "setable": false,
+      "insights": false,
+      "uiComponent": "sensor",
+      "icon": "/assets/user.svg"
+    }
+  }
+}

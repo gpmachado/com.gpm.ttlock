@@ -1,0 +1,516 @@
+'use strict';
+
+const test = require('node:test');
+const assert = require('node:assert');
+const http = require('node:http');
+const fs = require('node:fs');
+const path = require('node:path');
+const Module = require('node:module');
+
+// Minimal stand-in for the module that only exists on a Homey.
+const originalLoad = Module._load;
+Module._load = (name, ...rest) => (name === 'homey'
+  ? { App: class {}, Driver: class {}, Device: class {} }
+  : originalLoad(name, ...rest));
+
+const api = require('../api');
+const widget = require('../widgets/keypad/api');
+const { PinGuard, BLOCK_TIME } = require('../lib/PinGuard');
+const { describe: describeRecord, processRecords, LOOKBACK } = require('../lib/records');
+const TTLockApp = require('../app');
+const LockDriver = require('../drivers/lock/driver');
+const LockDevice = require('../drivers/lock/device');
+const locale = require('../locales/en.json');
+
+const LOGIN = { username: 'me@example.com', password: 'hunter2' };
+
+async function cloud(t) {
+  const state = {
+    calls: [], token: 'a1', refresh: 'r1', records: [], fail: null, refreshes: 0, opened: [],
+    gateways: [{ gatewayId: 3, isOnline: 1 }, { gatewayId: 4, isOnline: 1 }],
+    near: [{ gatewayId: 3 }],
+    locks: [{ lockId: 7, lockAlias: 'Drawer', electricQuantity: 50, lockData: 'KEY', noKeyPwd: '999111' }],
+  };
+  const server = http.createServer((req, res) => {
+    let raw = '';
+    req.on('data', chunk => { raw += chunk; });
+    req.on('end', () => {
+      const p = Object.fromEntries(new URLSearchParams(raw));
+      state.calls.push({ url: req.url, method: req.method, p });
+      const reply = body => res.end(JSON.stringify(body));
+      const page = list => {
+        const size = Number(p.pageSize);
+        const from = (p.pageNo - 1) * size;
+        return reply({ list: list.slice(from, from + size), pages: Math.ceil(list.length / size) || 1 });
+      };
+      if (state.fail) return reply({ errcode: state.fail, errmsg: 'failed' });
+      if (req.url === '/oauth2/token') {
+        if (p.clientSecret !== 'sec') return reply({ errcode: 10001, errmsg: 'invalid client' });
+        if (p.grant_type === 'refresh_token') {
+          if (p.refresh_token !== state.refresh) return reply({ errcode: 10011, errmsg: 'bad refresh' });
+          state.refreshes++;
+          state.token = `a${state.refreshes + 1}`;
+          state.refresh = `r${state.refreshes + 1}`;
+        } else if (p.password !== '2ab96390c7dbe3439de74d0c9b0b1767') {
+          return reply({ errcode: 10007, errmsg: 'bad password' });
+        }
+        return reply({
+          access_token: state.token, refresh_token: state.refresh, expires_in: 7776000, uid: state.uid || 5,
+        });
+      }
+      if (p.accessToken !== state.token) return reply({ errcode: 10004, errmsg: 'invalid token' });
+      if (req.url === '/v3/key/list') return page(state.locks);
+      if (req.url === '/v3/lock/unlock') {
+        state.opened.push(p.lockId);
+        return reply(state.unlockError ? { errcode: state.unlockError, errmsg: 'no' } : { errcode: 0 });
+      }
+      if (req.url === '/v3/gateway/list') return page(state.gateways);
+      if (req.url === '/v3/gateway/listByLock') return reply({ list: state.near });
+      if (req.url === '/v3/lockRecord/list') {
+        return page(state.records.filter(r => r.lockDate >= Number(p.startDate)));
+      }
+      res.statusCode = 404;
+      return res.end('nope');
+    });
+  });
+  await new Promise(resolve => { server.listen(0, '127.0.0.1', resolve); });
+  t.after(() => server.close());
+  state.host = `http://127.0.0.1:${server.address().port}`;
+  return state;
+}
+
+function translate(key, vars = {}) {
+  const text = key.split('.').reduce((node, part) => node && node[part], locale);
+  assert.equal(typeof text, 'string', `missing translation ${key}`);
+  const out = text.replace(/__(\w+?)__/g, (_, name) => {
+    assert.ok(name in vars, `${key} needs ${name}`);
+    return vars[name];
+  });
+  return out;
+}
+
+async function setup(server) {
+  const settings = { key: { clientId: 'cid', clientSecret: 'sec' } };
+  const triggers = [];
+  const notifications = [];
+  const listeners = {};
+  const homey = {
+    manifest: { version: 'test' },
+    __: translate,
+    settings: {
+      get: k => settings[k] && structuredClone(settings[k]),
+      set: (k, v) => { settings[k] = structuredClone(v); },
+      unset: k => { delete settings[k]; },
+    },
+    setTimeout: () => 1,
+    dashboards: { getWidget: () => ({ registerSettingAutocompleteListener: () => {} }) },
+    clearTimeout: () => {},
+    clock: { getTimezone: () => 'America/Sao_Paulo' },
+    notifications: { createNotification: async n => notifications.push(n.excerpt) },
+    flow: {
+      getDeviceTriggerCard: id => ({
+        registerRunListener: fn => { listeners[id] = fn; },
+        trigger: async (device, tokens, state) => triggers.push({ id, tokens, state }),
+      }),
+    },
+  };
+  const app = Object.assign(new TTLockApp(), { homey, log: () => {} });
+  homey.app = app;
+  await app.onInit();
+  app.host = server.host;
+
+  const devices = [];
+  const driver = Object.assign(new LockDriver(), { homey, getDevices: () => devices, error: () => {} });
+  await driver.onInit();
+  homey.drivers = { getDriver: () => driver };
+
+  const makeDevice = ({ data, store, name }) => {
+    const values = {};
+    const deviceSettings = { poll_interval: 60, notify_opened: true, notify_problems: true };
+    const device = Object.assign(new LockDevice(), {
+      homey,
+      driver,
+      values,
+      available: true,
+      error: () => {},
+      getName: () => name,
+      getData: () => data,
+      getStoreValue: k => store[k],
+      setStoreValue: async (k, v) => { store[k] = structuredClone(v); },
+      getSetting: k => deviceSettings[k],
+      setCapabilityValue: async (k, v) => { values[k] = v; },
+      getAvailable: () => device.available,
+      setAvailable: async () => { device.available = true; },
+      setUnavailable: async reason => { device.available = false; device.reason = reason; },
+    });
+    devices.push(device);
+    return device;
+  };
+
+  const session = () => {
+    const handlers = {};
+    return { handlers, setHandler: (id, fn) => { handlers[id] = fn; } };
+  };
+  return { app, driver, settings, triggers, notifications, listeners, makeDevice, session };
+}
+
+async function paired(t) {
+  const server = await cloud(t);
+  const env = await setup(server);
+  const session = env.session();
+  await env.driver.onPair(session);
+  await session.handlers.login(LOGIN);
+  const [found] = await session.handlers.list_devices();
+  const device = env.makeDevice(found);
+  await device.onInit();
+  return { server, env, found, device };
+}
+
+const record = (recordId, over = {}) => ({
+  recordId, recordType: 7, success: 1, username: 'My card', keyboardPwd: '12345678', lockDate: Date.now(), ...over,
+});
+
+test('pairing finds the lock and stores no password or lock keys', async t => {
+  const { server, env, found } = await paired(t);
+  assert.equal(found.name, 'Drawer');
+  assert.deepEqual(found.data, { id: '7' });
+  assert.ok(!JSON.stringify(found).includes('sec'), 'the pairing screen must not get the key');
+  const stored = JSON.stringify([env.settings, found]);
+  for (const secret of ['hunter2', '2ab96390c7dbe3439de74d0c9b0b1767', 'KEY', '999111']) {
+    assert.ok(!stored.includes(secret), secret);
+  }
+  assert.ok(server.calls.every(c => c.method === 'POST' && !c.url.includes('?')), 'nothing secret in URLs');
+});
+
+test('pairing explains a wrong password, a wrong key and a missing key', async t => {
+  const env = await setup(await cloud(t));
+  const session = env.session();
+  await env.driver.onPair(session);
+  await assert.rejects(session.handlers.login({ ...LOGIN, password: 'x' }), { message: locale.error.credentials });
+  env.settings.key.clientSecret = 'x';
+  await assert.rejects(session.handlers.login(LOGIN), { message: locale.error.client });
+  assert.equal(await session.handlers.has_key(), true);
+  delete env.settings.key;
+  assert.equal(await session.handlers.has_key(), false);
+  await assert.rejects(session.handlers.login(LOGIN), { message: locale.error.no_key });
+  assert.deepEqual(env.settings, {});
+});
+
+test('old events only set the baseline; new ones notify once', async t => {
+  const { server, env, device } = await paired(t);
+  server.records = [record(1)];
+  await device.poll();
+  assert.equal(device.values.measure_battery, 50);
+  assert.equal(device.values.ttlock_last_event, 'Opened: card');
+  assert.equal(device.values.ttlock_last_user, 'My card');
+  assert.equal(env.notifications.length, 0);
+  assert.equal(env.triggers.length, 0);
+
+  server.records.unshift(record(2, { recordType: 12, username: 'me@example.com' }), record(3, { recordType: 45 }));
+  await device.poll();
+  await device.poll();
+  assert.equal(env.triggers.length, 1);
+  assert.equal(env.triggers[0].id, 'lock_opened');
+  assert.equal(env.triggers[0].state.method, 'gateway');
+  assert.equal(env.notifications.length, 1);
+  assert.match(env.notifications[0], /Drawer.*opened by \*\*me@example\.com/);
+  assert.equal(env.listeners.lock_opened({ method: 'any' }, { method: 'card' }), true);
+  assert.equal(env.listeners.lock_opened({ method: 'app' }, { method: 'card' }), false);
+});
+
+test('a failed unlock is denied access, and a lockout is an alert', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.records = [record(1, { success: 0 }), record(2, { recordType: 48, username: undefined })];
+  await device.poll();
+  assert.deepEqual(env.triggers.map(e => e.id), ['access_denied', 'lock_alert']);
+  assert.equal(env.triggers[1].tokens.user, 'Unknown');
+});
+
+test('a record uploaded late is still reported, but too old to start a Flow', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.records = [record(1, { lockDate: Date.now() - 3 * 60 * 60 * 1000 })];
+  await device.poll();
+  assert.equal(env.notifications.length, 1);
+  assert.equal(env.triggers.length, 0);
+});
+
+test('passcodes and card numbers never leave the client', async t => {
+  const { server, env } = await paired(t);
+  server.records = [record(1, { recordType: 4, username: '445566', keyboardPwd: '445566' })];
+  const client = [...env.app.clients.values()][0];
+  const records = await client.getRecords(7, 0);
+  assert.ok(!JSON.stringify(records).includes('445566'));
+});
+
+test('several pages of records are all read', async t => {
+  const { server, env } = await paired(t);
+  server.records = Array.from({ length: 450 }, (_, i) => record(i));
+  const client = [...env.app.clients.values()][0];
+  assert.equal((await client.getRecords(7, 0)).length, 450);
+});
+
+test('concurrent calls with a rejected token refresh once and save the new tokens', async t => {
+  const { server, env } = await paired(t);
+  const client = [...env.app.clients.values()][0];
+  server.token = 'revoked';
+  await Promise.all([client.getLocks(), client.getLocks(), client.getLocks()]);
+  assert.equal(server.refreshes, 1);
+  assert.equal(env.settings.accounts['5'].refreshToken, 'r2');
+});
+
+test('errors make the device unavailable, and it recovers', async t => {
+  const { server, device } = await paired(t);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  server.fail = 30006;
+  await device._run();
+  assert.equal(device.available, false);
+  assert.equal(device.reason, locale.error.limit);
+  assert.equal(delays[0], 60 * 60 * 1000);
+  server.fail = null;
+  await device._run();
+  assert.equal(device.available, true);
+  assert.equal(delays[1], 60 * 1000);
+});
+
+test('a lock removed from the account is reported', async t => {
+  const { server, device } = await paired(t);
+  server.locks = [];
+  device._schedule = () => {};
+  await device._run();
+  assert.equal(device.reason, locale.error.gone);
+});
+
+test('repair refuses an account without this lock', async t => {
+  const { server, env, device } = await paired(t);
+  const session = env.session();
+  await env.driver.onRepair(session, device);
+  await session.handlers.login(LOGIN);
+  server.locks = [{ lockId: 8, lockAlias: 'Other' }];
+  await assert.rejects(session.handlers.login(LOGIN), { message: locale.error.wrong_account });
+});
+
+test('deleting the last lock forgets the account', async t => {
+  const { env, device } = await paired(t);
+  await device.onDeleted();
+  assert.deepEqual(env.settings.accounts, {});
+});
+
+test('the debug log shows what happened, without secrets or user names', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.records = [record(1, { username: 'someone@example.com' })];
+  await device.poll();
+  const log = env.app.logLines.map(line => line.text).join('\n');
+  for (const part of ['Battery: 50%', 'type 7, opened, card', 'Flow trigger sent', 'Notification sent']) {
+    assert.ok(log.includes(part), part);
+  }
+  for (const secret of ['someone@', 'me@example', 'hunter2', 'sec"', server.token, server.refresh, '12345678']) {
+    assert.ok(!log.includes(secret), secret);
+  }
+});
+
+test('the settings page saves only a key that TTLock accepts, and never reads the secret back', async t => {
+  const { app, settings } = await setup(await cloud(t));
+  const { homey } = app;
+  delete settings.key;
+  assert.deepEqual(await api.getKey({ homey }), { clientId: '', saved: false });
+  await assert.rejects(api.setKey({ homey, body: { clientId: 'cid' } }), { message: locale.settings.missing });
+  await assert.rejects(api.setKey({ homey, body: { clientId: 'cid', clientSecret: 'x' } }), { message: locale.error.client });
+  assert.equal(settings.key, undefined);
+  await api.setKey({ homey, body: { clientId: ' cid ', clientSecret: 'sec\n' } });
+  assert.deepEqual(settings.key, { clientId: 'cid', clientSecret: 'sec' });
+  assert.deepEqual(await api.getKey({ homey }), { clientId: 'cid', saved: true });
+});
+
+test('a paired lock keeps working when the same key moves to the settings page', async t => {
+  const { env, device } = await paired(t);
+  const { homey } = env.app;
+  device._schedule = () => {};
+  const { key } = env.settings;
+  delete env.settings.key;
+  env.app.clients.clear();
+  await device._run();
+  assert.equal(device.reason, locale.error.no_key);
+  await api.setKey({ homey, body: key });
+  await device._run();
+  assert.equal(device.available, true);
+});
+
+test('a passing failure is not reported; a lasting one is, once, and so is the recovery', async t => {
+  const { server, env, device } = await paired(t);
+  device._schedule = () => {};
+  await device._run();
+  server.fail = 90000;
+  await device._run();
+  await device._run();
+  assert.equal(env.notifications.length, 0);
+  await device._run();
+  await device._run();
+  assert.equal(env.notifications.length, 1);
+  assert.match(env.notifications[0], /Drawer\*\* is unavailable/);
+
+  await device.onInit(); // an app restart during the outage
+  await device._run();
+  assert.equal(env.notifications.length, 1);
+  server.fail = null;
+  await device._run();
+  await device._run();
+  assert.deepEqual(env.notifications.slice(1), ['**Drawer** is available again']);
+});
+
+test('an offline gateway makes the lock unavailable, while records are still read', async t => {
+  const { server, env, device } = await paired(t);
+  device._schedule = () => {};
+  await device._run();
+  server.gateways[0].isOnline = 0;
+  server.near = [];
+  device.gatewayAt = 0;
+  await device._run();
+  assert.equal(device.available, true, 'one missed check is not enough');
+  device.gatewayAt = 0;
+  await device._run();
+  assert.equal(device.reason, locale.error.gateway);
+  assert.equal(env.notifications.length, 1);
+  server.records = [record(1)];
+  await device._run();
+  assert.equal(env.triggers.length, 1);
+  server.gateways[0].isOnline = 1;
+  device.gatewayAt = 0;
+  await device._run();
+  assert.equal(device.available, true);
+  assert.match(env.notifications.at(-1), /available again/);
+});
+
+test('a lock whose gateway is not in this account stays available', async t => {
+  const { server, device } = await paired(t);
+  server.gateways = [];
+  device._schedule = () => {};
+  for (let i = 0; i < 3; i++) {
+    device.gatewayAt = 0;
+    await device._run();
+  }
+  assert.equal(device.available, true);
+});
+
+test('unknown record types do not break', () => {
+  assert.equal(describeRecord({ type: 999, success: true }).kind, 'other');
+  const now = Date.now();
+  assert.equal(processRecords(null, [], now).state.since, now - LOOKBACK);
+});
+
+const PIN = '482915';
+const open = (env, pin, lockId = '7') => widget.unlock({ homey: env.app.homey, body: { lockId, pin } });
+const savePin = (env, over) => api.setPin({ homey: env.app.homey, body: { ...LOGIN, pin: PIN, ...over } });
+
+test('without a PIN nothing can open the lock', async t => {
+  const { server, env } = await paired(t);
+  for (const pin of [undefined, '', PIN]) assert.equal((await open(env, pin)).ok, false);
+  assert.deepEqual(server.opened, []);
+});
+
+test('the right PIN opens the lock, and the opening reaches the timeline', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  await savePin(env);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  assert.deepEqual(await open(env, PIN), { ok: true, message: 'Opened' });
+  assert.deepEqual(server.opened, ['7']);
+  assert.deepEqual(delays, [10 * 1000]);
+  server.records = [record(1, { recordType: 12 })];
+  await device.poll();
+  assert.match(env.notifications[0], /was opened/);
+  assert.equal((await open(env, PIN, '8')).ok, false);
+  assert.equal(server.opened.length, 1);
+});
+
+test('creating a PIN needs the TTLock password of an account in use', async t => {
+  const { server, env } = await paired(t);
+  await assert.rejects(savePin(env, { password: 'x' }), { message: locale.error.credentials });
+  await assert.rejects(savePin(env, { password: '' }), { message: locale.login.missing });
+  await assert.rejects(savePin(env, { pin: '12345' }), { message: locale.pin.invalid });
+  for (const pin of ['111111', '123456', '654321']) {
+    await assert.rejects(savePin(env, { pin }), { message: locale.pin.weak });
+  }
+  server.uid = 6;
+  await assert.rejects(savePin(env), { message: locale.pin.other_account });
+  assert.equal(env.app.pin.enabled, false);
+});
+
+test('five wrong PINs block even the right one, and are reported once', async t => {
+  const { server, env } = await paired(t);
+  await savePin(env);
+  // In parallel, to prove that no extra attempts slip through.
+  const results = await Promise.all(Array.from({ length: 20 }, () => open(env, '000001')));
+  assert.equal(results.filter(r => r.message === locale.keypad.wrong).length, 4);
+  const right = await open(env, PIN);
+  assert.equal(right.message, locale.keypad.blocked);
+  assert.ok(right.blockedUntil > Date.now());
+  assert.deepEqual(server.opened, []);
+  assert.equal(env.notifications.length, 1);
+
+  // A restart keeps the block; time ends it, with a fresh set of attempts.
+  const later = new PinGuard(env.app.homey.settings, () => Date.now() + BLOCK_TIME + 1000);
+  assert.equal(await new PinGuard(env.app.homey.settings).verify(PIN), 'blocked');
+  assert.equal(await later.verify('000001'), 'wrong');
+  assert.equal(await later.verify(PIN), 'ok');
+});
+
+test('the PIN is not stored or logged, and removing it turns opening off', async t => {
+  const { server, env } = await paired(t);
+  await savePin(env);
+  await open(env, PIN);
+  await open(env, '739105');
+  const traces = JSON.stringify([env.settings, env.app.logLines]);
+  assert.ok(!traces.includes(PIN) && !traces.includes('739105'));
+  await api.clearPin({ homey: env.app.homey });
+  assert.equal((await open(env, PIN)).ok, false);
+  assert.equal(server.opened.length, 1);
+});
+
+test('opening problems are explained', async t => {
+  const { server, env } = await paired(t);
+  await savePin(env);
+  for (const [code, key] of [[-3002, 'gateway'], [-3003, 'busy'], [-4043, 'remote_off']]) {
+    server.unlockError = code;
+    assert.equal((await open(env, PIN)).message, locale.error[key]);
+  }
+});
+
+test('only the keypad can open: no Flow action, no writable capability', () => {
+  const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
+  const manifest = JSON.parse(read('app.json'));
+  assert.equal(manifest.flow.actions, undefined);
+  assert.ok(Object.values(manifest.capabilities).every(c => c.setable === false));
+  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery']);
+  const callers = ['app.js', 'api.js', 'drivers/lock/driver.js', 'drivers/lock/device.js', 'widgets/keypad/api.js']
+    .flatMap(f => [...read(f).matchAll(/[\w.]+\.unlock\(/g)].map(m => `${f} ${m[0]}`));
+  assert.deepEqual(callers, [
+    'app.js device.unlock(', 'drivers/lock/device.js client.unlock(', 'widgets/keypad/api.js homey.app.unlock(',
+  ]);
+});
+
+test('every way to open, lock or be refused has its own meaning', () => {
+  const kinds = { opened: [84, 85, 92], locked: [52, 53, 86], denied: [88, 91] };
+  for (const [kind, types] of Object.entries(kinds)) {
+    for (const type of types) assert.equal(describeRecord({ type, success: true }).kind, kind, `type ${type}`);
+  }
+  assert.equal(describeRecord({ type: 85, success: false }).kind, 'denied');
+});
+
+test('the first of two people is not an opening, the second one is', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.records = [77, 78, 79, 80, 81, 82, 83].map((recordType, i) => record(i + 1, { recordType }));
+  await device.poll();
+  assert.equal(env.triggers.length, 0);
+  assert.equal(env.notifications.length, 0);
+  assert.match(device.values.ttlock_last_event, /waiting for a second person/);
+
+  server.records = [record(20, { recordType: 84 }), ...server.records];
+  await device.poll();
+  assert.deepEqual(env.triggers.map(e => e.id), ['lock_opened']);
+});

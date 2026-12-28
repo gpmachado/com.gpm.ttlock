@@ -1,0 +1,147 @@
+<!DOCTYPE html>
+<html>
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <style>
+    * { box-sizing: border-box; margin: 0; padding: 0; }
+    body {
+      font-family: var(--homey-font-family, -apple-system, BlinkMacSystemFont, sans-serif);
+      color: var(--homey-text-color, #1c1c1e);
+      padding: 14px 16px;
+      text-align: center;
+      user-select: none;
+      -webkit-user-select: none;
+    }
+    .homey-dark-mode { color: var(--homey-text-color, #f2f2f7); }
+    #name { font-size: 16px; font-weight: 700; white-space: nowrap; overflow: hidden; text-overflow: ellipsis; }
+    #message { min-height: 34px; padding-top: 4px; font-size: 13px; line-height: 15px; opacity: .75; }
+    #message.bad { color: #e5372b; opacity: 1; }
+    #message.good { color: #1f9d55; opacity: 1; }
+    #dots { display: flex; justify-content: center; gap: 12px; height: 14px; margin-bottom: 14px; }
+    #dots i { width: 12px; height: 12px; border: 2px solid currentColor; border-radius: 50%; opacity: .35; }
+    #dots i.on { background: currentColor; opacity: 1; }
+    #keys { display: grid; grid-template-columns: repeat(3, 1fr); gap: 8px; max-width: 320px; margin: 0 auto; }
+    button {
+      height: 54px; border: 0; border-radius: 12px; font: inherit; font-size: 22px; font-weight: 500;
+      color: inherit; background: rgba(128, 128, 128, .16); cursor: pointer; touch-action: manipulation;
+    }
+    button:active { background: rgba(128, 128, 128, .34); }
+    button:disabled { opacity: .35; cursor: default; }
+    #erase, #open { font-size: 15px; font-weight: 700; }
+    #open { background: #007aff; color: #fff; }
+  </style>
+</head>
+<body>
+  <div id="name"></div>
+  <div id="message" role="status"></div>
+  <div id="dots" aria-hidden="true"><i></i><i></i><i></i><i></i><i></i><i></i></div>
+  <div id="keys"></div>
+
+  <script>
+    function onHomeyReady(Homey) {
+      var LENGTH = 6;
+      var FORGET_AFTER = 20 * 1000;
+      var $ = function (id) { return document.getElementById(id); };
+      var t = function (key) { return Homey.__('keypad.' + key); };
+      var pin = '';
+      var busy = false;
+      var lock = null;
+      var enabled = false;
+      var blockedUntil = 0;
+      var forgetTimer;
+      var messageTimer;
+
+      function button(label, id, onClick) {
+        var element = document.createElement('button');
+        element.type = 'button';
+        element.textContent = label;
+        if (id) element.id = id;
+        element.addEventListener('click', onClick);
+        $('keys').appendChild(element);
+      }
+
+      function idleMessage() {
+        if (!lock) return t('no_lock');
+        if (!enabled) return t('off');
+        if (blockedUntil > Date.now()) {
+          return t('blocked') + ' (' + Math.ceil((blockedUntil - Date.now()) / 60000) + ' min)';
+        }
+        return t('enter');
+      }
+
+      function render() {
+        var ready = Boolean(lock) && enabled && !busy && blockedUntil <= Date.now();
+        $('name').textContent = lock ? lock.name : '';
+        Array.prototype.forEach.call($('dots').children, function (dot, i) {
+          dot.className = i < pin.length ? 'on' : '';
+        });
+        Array.prototype.forEach.call($('keys').children, function (key) {
+          key.disabled = !ready || (key.id === 'open' && pin.length !== LENGTH);
+        });
+      }
+
+      function say(text, style) {
+        clearTimeout(messageTimer);
+        $('message').textContent = text || idleMessage();
+        $('message').className = style || '';
+        if (text && style) messageTimer = setTimeout(function () { say(); }, 6000);
+      }
+
+      function setPin(value) {
+        pin = value;
+        clearTimeout(forgetTimer);
+        if (pin) forgetTimer = setTimeout(function () { setPin(''); }, FORGET_AFTER);
+        render();
+      }
+
+      function press(digit) {
+        if (pin.length >= LENGTH) return;
+        if (!pin) say();
+        setPin(pin + digit);
+      }
+
+      function open() {
+        var entered = pin;
+        busy = true;
+        setPin('');
+        say(t('opening'));
+        Homey.api('POST', '/unlock', { lockId: lock.id, pin: entered }).then(function (result) {
+          blockedUntil = result.blockedUntil || 0;
+          say(result.message, result.ok ? 'good' : 'bad');
+        }).catch(function () {
+          say(t('failed'), 'bad');
+        }).then(function () {
+          busy = false;
+          render();
+        });
+      }
+
+      function load() {
+        return Homey.api('GET', '/').then(function (status) {
+          var chosen = Homey.getSettings().lock;
+          lock = chosen
+            ? status.locks.filter(function (item) { return item.id === chosen.id; })[0] || null
+            : (status.locks.length === 1 ? status.locks[0] : null);
+          enabled = status.enabled;
+          blockedUntil = status.blockedUntil;
+          if (!busy && !$('message').className) say();
+          render();
+        }).catch(function () {
+          if (!busy) say(t('failed'), 'bad');
+        });
+      }
+
+      ['1', '2', '3', '4', '5', '6', '7', '8', '9'].forEach(function (digit) {
+        button(digit, null, function () { press(digit); });
+      });
+      button(t('erase'), 'erase', function () { setPin(pin.slice(0, -1)); });
+      button('0', null, function () { press('0'); });
+      button(t('open'), 'open', open);
+
+      load().then(function () { Homey.ready(); });
+      setInterval(load, 30 * 1000);
+    }
+  </script>
+</body>
+</html>

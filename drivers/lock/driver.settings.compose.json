@@ -1,0 +1,42 @@
+[
+  {
+    "id": "poll_interval",
+    "type": "number",
+    "label": {
+      "en": "Check for new events every"
+    },
+    "hint": {
+      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 26,000. With more locks, use a longer interval."
+    },
+    "value": 120,
+    "min": 120,
+    "max": 3600,
+    "units": {
+      "en": "seconds"
+    }
+  },
+  {
+    "id": "notify_opened",
+    "type": "checkbox",
+    "label": {
+      "en": "Notify every time the lock is opened"
+    },
+    "value": true
+  },
+  {
+    "id": "notify_problems",
+    "type": "checkbox",
+    "label": {
+      "en": "Notify denied access and alerts"
+    },
+    "value": true
+  },
+  {
+    "id": "notify_unavailable",
+    "type": "checkbox",
+    "label": {
+      "en": "Notify when the lock becomes unavailable, and when it is back"
+    },
+    "value": true
+  }
+]

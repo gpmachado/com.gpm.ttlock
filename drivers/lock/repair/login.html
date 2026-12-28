@@ -1,0 +1,55 @@
+<script type="application/javascript">
+  Homey.setTitle(Homey.__('login.title'));
+
+  (function () {
+    var form = document.getElementById('ttlock-form');
+    var button = document.getElementById('ttlock-submit');
+    var fields = ['username', 'password'];
+
+    Homey.emit('has_key').then(function (hasKey) {
+      if (hasKey) return;
+      form.hidden = true;
+      document.getElementById('ttlock-no-key').hidden = false;
+    });
+
+    form.addEventListener('submit', function (event) {
+      event.preventDefault();
+      if (button.disabled) return;
+
+      var data = {};
+      fields.forEach(function (name) {
+        data[name] = document.getElementById('ttlock-' + name).value;
+      });
+      if (fields.some(function (name) { return !data[name].trim(); })) {
+        Homey.alert(Homey.__('login.missing'), 'error');
+        return;
+      }
+
+      button.disabled = true;
+      button.textContent = Homey.__('login.busy');
+      Homey.emit('login', data).then(function () {
+        Homey.done();
+      }).catch(function (err) {
+        button.disabled = false;
+        button.textContent = Homey.__('login.submit');
+        Homey.alert(err.message || String(err), 'error');
+      });
+    });
+  })();
+</script>
+
+<p id="ttlock-no-key" data-i18n="error.no_key" hidden></p>
+
+<form id="ttlock-form" class="homey-form">
+  <p data-i18n="login.intro"></p>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="ttlock-username" data-i18n="login.username"></label>
+    <input class="homey-form-input" id="ttlock-username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
+  </div>
+  <div class="homey-form-group">
+    <label class="homey-form-label" for="ttlock-password" data-i18n="login.password"></label>
+    <input class="homey-form-input" id="ttlock-password" type="password" autocomplete="off">
+  </div>
+  <p data-i18n="login.privacy"></p>
+  <button id="ttlock-submit" class="homey-button-primary-full" type="submit" data-i18n="login.submit"></button>
+</form>
