@@ -34,7 +34,13 @@ async function cloud(t) {
   const server = http.createServer((req, res) => {
     let raw = '';
     req.on('data', chunk => { raw += chunk; });
-    req.on('end', () => {
+    req.on('end', async () => {
+      if (state.slow && /\/lock\/(lock|unlock|queryOpenState|configPassageMode|setAutoLockTime)$/.test(req.url)) {
+        state.active = (state.active || 0) + 1;
+        state.maxActive = Math.max(state.maxActive || 0, state.active);
+        await new Promise(resolve => { setTimeout(resolve, 20); });
+        state.active--;
+      }
       const p = Object.fromEntries(new URLSearchParams(raw));
       state.calls.push({ url: req.url, method: req.method, p });
       const reply = body => res.end(JSON.stringify(body));
@@ -617,4 +623,28 @@ test('wrong Flow PINs block the Flow card but not the keypad', async t => {
   assert.deepEqual(server.opened, []);
   assert.equal(env.notifications.length, 1);
   assert.equal((await open(env, PIN)).ok, true);
+});
+
+test('locks that share a gateway get one command at a time, also from the keypad', async t => {
+  const { server, env, found, device } = await paired(t);
+  const second = env.makeDevice({ ...found, data: { id: '8' }, name: 'Door' });
+  await savePin(env);
+  second.deviceSettings.allow_flow_open = true;
+  server.slow = true;
+  const results = await Promise.all([
+    env.listeners.lock({ device }),
+    env.listeners.unlock({ device: second }),
+    env.listeners.is_locked({ device: second }),
+    open(env, PIN),
+  ]);
+  assert.equal(results[3].ok, true);
+  assert.equal(server.maxActive, 1);
+  assert.deepEqual([...server.opened].sort(), ['7', '8']);
+
+  // A failed command does not hold up the next one.
+  server.commandErrors = { lock: -3003 };
+  const [failed, next] = await Promise.allSettled([
+    env.listeners.lock({ device }), env.listeners.is_locked({ device: second }),
+  ]);
+  assert.deepEqual([failed.status, next.status], ['rejected', 'fulfilled']);
 });

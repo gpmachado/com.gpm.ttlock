@@ -7,5 +7,8 @@
   },
   "0.3.0": {
     "en": "Flow card to unlock with a PIN, for example one asked for with Homey's Ask a Question card. It has its own PIN, separate from the keypad."
+  },
+  "0.3.1": {
+    "en": "Commands for several locks on the same gateway are now sent one at a time."
   }
 }

@@ -180,7 +180,7 @@ class LockDevice extends Homey.Device {
   }
 
   /**
-   * Runs one Flow command at a time, because the gateway refuses parallel ones.
+   * Runs one Flow command at a time, so that the steps of two commands for this lock do not mix.
    * @param {string} name for the debug log
    * @param {function(TTLockClient, number): Promise} command gets the client and the lock id
    * @returns {Promise} the command's result; rejects with a message for the user
