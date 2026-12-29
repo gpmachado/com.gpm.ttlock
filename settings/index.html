@@ -34,8 +34,15 @@
   <h2 class="homey-title" data-i18n="pin.title"></h2>
   <p data-i18n="pin.intro"></p>
   <p data-i18n="pin.warning"></p>
-  <p><strong id="pinState"></strong></p>
   <form id="pinForm" class="homey-form">
+    <div class="homey-form-group">
+      <label class="homey-form-label" for="target" data-i18n="pin.target"></label>
+      <select class="homey-form-select" id="target">
+        <option value="keypad" data-i18n="pin.keypad"></option>
+        <option value="flow" data-i18n="pin.flow"></option>
+      </select>
+    </div>
+    <p><strong id="pinState"></strong></p>
     <div class="homey-form-group">
       <label class="homey-form-label" for="username" data-i18n="pin.username"></label>
       <input class="homey-form-input" id="username" type="text" autocomplete="off" autocapitalize="none" spellcheck="false">
@@ -97,7 +104,10 @@
       var value = function (id) { return document.getElementById(id).value; };
 
       function loadPin() {
-        Homey.api('GET', '/pin', null, function (err, pin) {
+        var target = value('target');
+        Homey.api('GET', '/pin/' + target, null, function (err, pin) {
+          // The other PIN may have been chosen in the meantime.
+          if (target !== value('target')) return;
           if (err) return Homey.alert(err.message || String(err));
           document.getElementById('pinState').textContent = Homey.__(pin.enabled ? 'pin.on' : 'pin.off');
           pinClear.hidden = !pin.enabled;
@@ -108,9 +118,10 @@
         event.preventDefault();
         if (pinSubmit.disabled) return;
         if (value('pin') !== value('repeat')) return Homey.alert(Homey.__('pin.mismatch'));
+        var target = value('target');
         pinSubmit.disabled = true;
         pinSubmit.textContent = Homey.__('pin.busy');
-        Homey.api('PUT', '/pin', {
+        Homey.api('PUT', '/pin/' + target, {
           username: value('username'),
           password: value('password'),
           pin: value('pin'),
@@ -120,17 +131,20 @@
           if (err) return Homey.alert(err.message || String(err));
           ['password', 'pin', 'repeat'].forEach(function (id) { document.getElementById(id).value = ''; });
           loadPin();
-          Homey.alert(Homey.__('pin.done'));
+          Homey.alert(Homey.__(target === 'flow' ? 'pin.done_flow' : 'pin.done'));
         });
       });
 
       pinClear.addEventListener('click', function () {
-        Homey.api('DELETE', '/pin', null, function (err) {
+        var target = value('target');
+        Homey.api('DELETE', '/pin/' + target, null, function (err) {
           if (err) return Homey.alert(err.message || String(err));
           loadPin();
-          Homey.alert(Homey.__('pin.cleared'));
+          Homey.alert(Homey.__(target === 'flow' ? 'pin.cleared_flow' : 'pin.cleared'));
         });
       });
+
+      document.getElementById('target').addEventListener('change', loadPin);
 
       load();
       loadPin();

@@ -13,7 +13,7 @@ This is a community app. It is not made or endorsed by TTLock, and it is not in 
 - Writes these events to the Homey Timeline, and also when the lock or its gateway goes offline.
 - Opens the lock from the **Lock keypad** widget, only with a PIN and only if you create one.
 - Locks from a Flow, and checks that the lock confirms it.
-- Unlocks or keeps the lock unlocked from a Flow, only if you allow it in the device settings.
+- Unlocks or keeps the lock unlocked from a Flow, only if you allow it in the device settings, or with a PIN.
 - Checks in a Flow whether the lock is locked. The device itself does not show a live locked state.
 
 ## What you need
@@ -55,13 +55,13 @@ If you have more than one Homey, choose one first with `homey select`.
 
 ## 4. Open with a PIN (optional)
 
-1. In the app's settings, under **Open with a PIN**, enter your TTLock account and password and a new 6-digit PIN.
+1. In the app's settings, under **Open with a PIN**, choose **Keypad widget**, then enter your TTLock account and password and a new 6-digit PIN.
 2. In the TTLock phone app, make sure **Remote Unlock** is on for the lock.
 3. Add the **Lock keypad** widget to a Homey dashboard and choose the lock in the widget's settings.
 
-After 5 wrong PINs the keypad is blocked for 15 minutes. **Turn off opening** in the app's settings removes the PIN.
+After 5 wrong PINs the keypad is blocked for 15 minutes. **Remove this PIN** in the app's settings turns it off.
 
-Openings from the keypad appear as *remotely through the gateway*, under the TTLock account that Homey uses. There is one PIN for everyone.
+Openings from the keypad appear as *remotely through the gateway*, under the TTLock account that Homey uses. There is one keypad PIN for everyone. The Flow card below has its own PIN.
 
 ## 5. Control from Flows (optional)
 
@@ -70,11 +70,20 @@ Openings from the keypad appear as *remotely through the gateway*, under the TTL
 | And: The lock is locked | No |
 | Then: Lock | No |
 | Then: Stop keeping unlocked and lock | No |
+| Then: Unlock with a PIN | No, but it needs the Flow PIN |
 | Then: Unlock | Yes |
 | Then: Unlock and keep unlocked | Yes |
 | Then: Set auto-lock to ... seconds (0 is off) | Yes |
 
 To give permission, tick **I understand the risk: allow Flows to unlock this lock** in the device settings. It is off by default: once on, anyone who can start or edit Flows on your Homey can open the door without a PIN. **Remote Unlock** must also be on in the TTLock phone app.
+
+### Ask for a PIN
+
+1. In the app's settings, under **Open with a PIN**, choose **Flow card** and create a PIN. It can differ from the keypad's PIN.
+2. In an Advanced Flow, add Homey's **Ask a Question** card (Homey 12.10.0 or newer) with a text answer.
+3. Connect it to **Unlock with a PIN** and use the answer as the PIN.
+
+Do not type the PIN in the card itself: anyone who can edit the Flow would see it. After 5 wrong PINs the card is blocked for 15 minutes. The keypad keeps working, because it counts its own attempts.
 
 *Unlock and keep unlocked* uses TTLock's passage mode, and replaces a passage mode schedule made in the TTLock phone app. Not every lock supports it.
 
@@ -90,7 +99,7 @@ If a Flow cannot confirm that the door is locked, it gets an error and a notific
 
 - Your TTLock password is used once to sign in and is not stored.
 - The Client ID, Client Secret and access tokens are stored on your Homey. The app only connects to TTLock's cloud (`euapi.ttlock.com`).
-- The PIN is stored only as a salted hash.
+- The PINs are stored only as salted hashes.
 - Passcodes and card numbers returned by TTLock are discarded.
 - Anyone who administers your Homey can change its apps, so do not rely on the PIN alone for very sensitive items.
 

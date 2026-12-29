@@ -15,6 +15,7 @@ class TTLockApp extends Homey.App {
     this.logLines = [];
     this.calls = 0;
     this.pin = new PinGuard(this.homey.settings);
+    this.flowPin = new PinGuard(this.homey.settings, Date.now, 'flowPin');
     this.homey.dashboards.getWidget('keypad').registerSettingAutocompleteListener('lock', async query => {
       return this.getLocks().filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()));
     });
@@ -67,8 +68,19 @@ class TTLockApp extends Homey.App {
       .map(device => ({ id: device.getData().id, name: device.getName() }));
   }
 
+  /**
+   * @param {string} target 'keypad' for the widget's PIN, 'flow' for the Flow card's PIN
+   * @returns {PinGuard}
+   */
+  getPinGuard(target) {
+    if (target === 'keypad') return this.pin;
+    if (target === 'flow') return this.flowPin;
+    throw new Error('Unknown PIN');
+  }
+
   /** Needs the TTLock password of an account in use, so Homey access alone cannot set a PIN. */
-  async setPin({ username, password, pin }) {
+  async setPin(target, { username, password, pin }) {
+    const guard = this.getPinGuard(target);
     if (!username || !password) throw new Error(this.homey.__('login.missing'));
     if (!PinGuard.isValid(pin)) throw new Error(this.homey.__('pin.invalid'));
     if (PinGuard.isWeak(pin)) throw new Error(this.homey.__('pin.weak'));
@@ -83,13 +95,13 @@ class TTLockApp extends Homey.App {
     }
     // Signing in may have replaced the tokens in use.
     this.saveClient(client);
-    await this.pin.set(pin);
-    this.debug('PIN set, opening is on');
+    await guard.set(pin);
+    this.debug(`PIN set: ${target}`);
   }
 
-  clearPin() {
-    this.pin.clear();
-    this.debug('PIN removed, opening is off');
+  clearPin(target) {
+    this.getPinGuard(target).clear();
+    this.debug(`PIN removed: ${target}`);
   }
 
   /** The only way to open a lock from the keypad. Returns { ok, message, blockedUntil } for the keypad. */

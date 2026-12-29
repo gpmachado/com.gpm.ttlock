@@ -4,5 +4,8 @@
   },
   "0.2.0": {
     "en": "Flow cards to lock, unlock, keep unlocked, set auto-lock and check whether the lock is locked. Opening from a Flow is off until you allow it."
+  },
+  "0.3.0": {
+    "en": "Flow card to unlock with a PIN, for example one asked for with Homey's Ask a Question card. It has its own PIN, separate from the keypad."
   }
 }

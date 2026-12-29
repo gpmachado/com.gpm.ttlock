@@ -16,17 +16,17 @@ module.exports = {
     return true;
   },
 
-  async getPin({ homey }) {
-    return { enabled: homey.app.pin.enabled };
+  async getPin({ homey, params }) {
+    return { enabled: homey.app.getPinGuard(params.target).enabled };
   },
 
-  async setPin({ homey, body }) {
-    await homey.app.setPin(body || {});
+  async setPin({ homey, params, body }) {
+    await homey.app.setPin(params.target, body || {});
     return true;
   },
 
-  async clearPin({ homey }) {
-    homey.app.clearPin();
+  async clearPin({ homey, params }) {
+    homey.app.clearPin(params.target);
     return true;
   },
 

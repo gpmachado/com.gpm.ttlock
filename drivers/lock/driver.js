@@ -17,6 +17,7 @@ class LockDriver extends Homey.Driver {
     const onAction = (id, run) => this.homey.flow.getActionCard(id).registerRunListener(run);
     onAction('lock', ({ device }) => device.flowLock());
     onAction('unlock', ({ device }) => device.flowUnlock());
+    onAction('unlock_with_pin', ({ device, pin }) => device.flowUnlockWithPin(pin));
     onAction('keep_unlocked', ({ device }) => device.flowKeepUnlocked());
     onAction('stop_keep_unlocked', ({ device }) => device.flowStopKeepUnlocked());
     onAction('set_auto_lock', ({ device, seconds }) => device.flowSetAutoLock(seconds));

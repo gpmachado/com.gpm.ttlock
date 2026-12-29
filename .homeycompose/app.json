@@ -1,6 +1,6 @@
 {
   "id": "com.gpm.ttlock",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -40,15 +40,15 @@
     },
     "getPin": {
       "method": "GET",
-      "path": "/pin"
+      "path": "/pin/:target"
     },
     "setPin": {
       "method": "PUT",
-      "path": "/pin"
+      "path": "/pin/:target"
     },
     "clearPin": {
       "method": "DELETE",
-      "path": "/pin"
+      "path": "/pin/:target"
     }
   }
 }

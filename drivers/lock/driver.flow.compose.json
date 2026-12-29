@@ -223,6 +223,30 @@
       }
     },
     {
+      "id": "unlock_with_pin",
+      "title": {
+        "en": "Unlock with a PIN"
+      },
+      "titleFormatted": {
+        "en": "Unlock with PIN [[pin]]"
+      },
+      "hint": {
+        "en": "Unlocks once if the PIN matches the Flow PIN created in the app's settings. Use the answer of an Ask a Question card, with a text answer. Do not type the PIN here: anyone who can edit this Flow would see it."
+      },
+      "args": [
+        {
+          "name": "pin",
+          "type": "text",
+          "title": {
+            "en": "PIN"
+          },
+          "placeholder": {
+            "en": "Answer"
+          }
+        }
+      ]
+    },
+    {
       "id": "keep_unlocked",
       "title": {
         "en": "Unlock and keep unlocked"

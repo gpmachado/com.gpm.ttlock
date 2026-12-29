@@ -238,6 +238,19 @@ class LockDevice extends Homey.Device {
     await this._command('unlock', () => this.unlock());
   }
 
+  /**
+   * Unlocks once if the Flow PIN is right. Needs no Flow permission: the PIN is the permission.
+   * @param {string} pin
+   */
+  async flowUnlockWithPin(pin) {
+    const { flowPin } = this.homey.app;
+    const result = await flowPin.verify(String(pin ?? '').trim());
+    this.homey.app.debug(`Flow: PIN ${result}`);
+    if (result === 'now_blocked') await this.notify('flow_pin_blocked');
+    if (result !== 'ok') throw new Error(this.homey.__(`flow.pin_${result === 'now_blocked' ? 'blocked' : result}`));
+    await this._command('unlock with PIN', () => this.unlock());
+  }
+
   /** Unlocks and stays unlocked, until flowStopKeepUnlocked() or someone locks it by hand. */
   async flowKeepUnlocked() {
     this._requireFlowOpening();

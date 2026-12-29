@@ -413,7 +413,7 @@ test('unknown record types do not break', () => {
 
 const PIN = '482915';
 const open = (env, pin, lockId = '7') => widget.unlock({ homey: env.app.homey, body: { lockId, pin } });
-const savePin = (env, over) => api.setPin({ homey: env.app.homey, body: { ...LOGIN, pin: PIN, ...over } });
+const savePin = (env, over, target = 'keypad') => api.setPin({ homey: env.app.homey, params: { target }, body: { ...LOGIN, pin: PIN, ...over } });
 
 test('without a PIN nothing can open the lock', async t => {
   const { server, env } = await paired(t);
@@ -476,7 +476,7 @@ test('the PIN is not stored or logged, and removing it turns opening off', async
   await open(env, '739105');
   const traces = JSON.stringify([env.settings, env.app.logLines]);
   assert.ok(!traces.includes(PIN) && !traces.includes('739105'));
-  await api.clearPin({ homey: env.app.homey });
+  await api.clearPin({ homey: env.app.homey, params: { target: 'keypad' } });
   assert.equal((await open(env, PIN)).ok, false);
   assert.equal(server.opened.length, 1);
 });
@@ -501,7 +501,7 @@ test('only the keypad and permitted Flows can open: no writable capability', () 
     .flatMap(f => [...read(f).matchAll(/[\w.]+\.unlock\(/g)].map(m => `${f} ${m[0]}`));
   assert.deepEqual(callers, [
     'app.js device.unlock(',
-    'drivers/lock/device.js this.unlock(', 'drivers/lock/device.js this.unlock(',
+    'drivers/lock/device.js this.unlock(', 'drivers/lock/device.js this.unlock(', 'drivers/lock/device.js this.unlock(',
     'widgets/keypad/api.js homey.app.unlock(',
   ]);
 });
@@ -584,4 +584,37 @@ test('the condition reads the live state, and does not guess', async t => {
   assert.equal(await env.listeners.is_locked({ device }), false);
   server.openState = 2;
   await assert.rejects(env.listeners.is_locked({ device }), { message: locale.flow.unknown_state });
+});
+
+test('the Flow PIN opens without the Flow permission, and is not the keypad PIN', async t => {
+  const { server, env, device } = await paired(t);
+  const FLOW_PIN = '058213';
+  const run = pin => env.listeners.unlock_with_pin({ device, pin });
+  await savePin(env);
+  await assert.rejects(run(PIN), { message: locale.flow.pin_off });
+  await savePin(env, { pin: FLOW_PIN }, 'flow');
+  await assert.rejects(run(PIN), { message: locale.flow.pin_wrong });
+  for (const pin of ['', undefined, null]) await assert.rejects(run(pin), { message: locale.flow.pin_wrong });
+  assert.equal((await open(env, FLOW_PIN)).ok, false);
+  assert.deepEqual(server.opened, []);
+  await run(` ${FLOW_PIN} `);
+  assert.equal(server.opened.length, 1);
+  assert.ok(!JSON.stringify([env.settings, env.app.logLines]).includes(FLOW_PIN));
+
+  await api.clearPin({ homey: env.app.homey, params: { target: 'flow' } });
+  await assert.rejects(run(FLOW_PIN), { message: locale.flow.pin_off });
+  assert.equal((await open(env, PIN)).ok, true, 'the keypad PIN stays');
+  await assert.rejects(savePin(env, {}, 'other'), /Unknown PIN/);
+});
+
+test('wrong Flow PINs block the Flow card but not the keypad', async t => {
+  const { server, env, device } = await paired(t);
+  await savePin(env);
+  await savePin(env, {}, 'flow');
+  const run = pin => env.listeners.unlock_with_pin({ device, pin });
+  for (let i = 0; i < 5; i++) await assert.rejects(run('000001'));
+  await assert.rejects(run(PIN), { message: locale.flow.pin_blocked });
+  assert.deepEqual(server.opened, []);
+  assert.equal(env.notifications.length, 1);
+  assert.equal((await open(env, PIN)).ok, true);
 });

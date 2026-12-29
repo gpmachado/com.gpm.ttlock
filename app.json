@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.gpm.ttlock",
-  "version": "0.2.0",
+  "version": "0.3.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -41,15 +41,15 @@
     },
     "getPin": {
       "method": "GET",
-      "path": "/pin"
+      "path": "/pin/:target"
     },
     "setPin": {
       "method": "PUT",
-      "path": "/pin"
+      "path": "/pin/:target"
     },
     "clearPin": {
       "method": "DELETE",
-      "path": "/pin"
+      "path": "/pin/:target"
     }
   },
   "flow": {
@@ -313,6 +313,35 @@
             "type": "device",
             "name": "device",
             "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "unlock_with_pin",
+        "title": {
+          "en": "Unlock with a PIN"
+        },
+        "titleFormatted": {
+          "en": "Unlock with PIN [[pin]]"
+        },
+        "hint": {
+          "en": "Unlocks once if the PIN matches the Flow PIN created in the app's settings. Use the answer of an Ask a Question card, with a text answer. Do not type the PIN here: anyone who can edit this Flow would see it."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          },
+          {
+            "name": "pin",
+            "type": "text",
+            "title": {
+              "en": "PIN"
+            },
+            "placeholder": {
+              "en": "Answer"
+            }
           }
         ]
       },
