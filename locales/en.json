@@ -36,7 +36,8 @@
     "alert": "**__lock__** alert: __method__ at __time__",
     "unavailable": "**__lock__** is unavailable: __reason__",
     "available": "**__lock__** is available again",
-    "pin_blocked": "**__lock__** keypad is blocked for 15 minutes after 5 wrong PINs"
+    "pin_blocked": "**__lock__** keypad is blocked for 15 minutes after 5 wrong PINs",
+    "lock_failed": "**__lock__** may not be locked: __reason__"
   },
   "unknown_user": "Unknown",
   "settings": {
@@ -70,7 +71,7 @@
   },
   "pin": {
     "title": "Open with a PIN",
-    "intro": "Optional. Creates a 6-digit PIN for the keypad widget. Without a PIN, this app cannot open the lock.",
+    "intro": "Optional. Creates a 6-digit PIN for the keypad widget. Without a PIN, the keypad cannot open the lock.",
     "warning": "Anyone who administers this Homey can change its apps, so do not rely on the PIN alone for very sensitive items.",
     "on": "Opening with a PIN is on.",
     "off": "Opening with a PIN is off.",
@@ -82,10 +83,16 @@
     "clear": "Turn off opening",
     "busy": "Checking...",
     "done": "PIN saved. Add the keypad widget to a Homey dashboard.",
-    "cleared": "PIN removed. This app can no longer open the lock.",
+    "cleared": "PIN removed. The keypad can no longer open the lock.",
     "invalid": "The PIN must have exactly 6 digits.",
     "weak": "Choose a PIN that is harder to guess.",
     "mismatch": "The two PINs are different.",
     "other_account": "Use the TTLock account of a lock that is already in Homey."
+  },
+  "flow": {
+    "not_allowed": "First read and tick \"I understand the risk: allow Flows to unlock this lock\" in the device settings.",
+    "still_open": "The lock reports that it is still unlocked.",
+    "not_confirmed": "The command was sent, but the lock did not confirm that it is locked.",
+    "unknown_state": "The lock does not know whether it is locked."
   }
 }

@@ -191,5 +191,79 @@
         }
       ]
     }
+  ],
+  "conditions": [
+    {
+      "id": "is_locked",
+      "title": {
+        "en": "The lock !{{is|is not}} locked"
+      },
+      "hint": {
+        "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state."
+      }
+    }
+  ],
+  "actions": [
+    {
+      "id": "lock",
+      "title": {
+        "en": "Lock"
+      },
+      "hint": {
+        "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline."
+      }
+    },
+    {
+      "id": "unlock",
+      "title": {
+        "en": "Unlock"
+      },
+      "hint": {
+        "en": "Unlocks once. If auto-lock is on, the lock locks again by itself. First allow it in the device settings."
+      }
+    },
+    {
+      "id": "keep_unlocked",
+      "title": {
+        "en": "Unlock and keep unlocked"
+      },
+      "hint": {
+        "en": "Turns on passage mode for all days and hours, then unlocks. Replaces a passage mode schedule made in the TTLock phone app. First allow it in the device settings."
+      }
+    },
+    {
+      "id": "stop_keep_unlocked",
+      "title": {
+        "en": "Stop keeping unlocked and lock"
+      },
+      "hint": {
+        "en": "Turns off passage mode, locks, then checks that the lock confirms it."
+      }
+    },
+    {
+      "id": "set_auto_lock",
+      "title": {
+        "en": "Set auto-lock"
+      },
+      "titleFormatted": {
+        "en": "Set auto-lock to [[seconds]] seconds"
+      },
+      "hint": {
+        "en": "0 turns auto-lock off. The lock itself decides which values it accepts. First allow it in the device settings."
+      },
+      "args": [
+        {
+          "name": "seconds",
+          "type": "number",
+          "title": {
+            "en": "Seconds"
+          },
+          "min": 0,
+          "max": 900,
+          "step": 1,
+          "value": 5
+        }
+      ]
+    }
   ]
 }

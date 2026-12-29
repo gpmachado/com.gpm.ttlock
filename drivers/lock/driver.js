@@ -13,6 +13,15 @@ class LockDriver extends Homey.Driver {
     });
     this.deniedTrigger = this.homey.flow.getDeviceTriggerCard('access_denied');
     this.alertTrigger = this.homey.flow.getDeviceTriggerCard('lock_alert');
+
+    const onAction = (id, run) => this.homey.flow.getActionCard(id).registerRunListener(run);
+    onAction('lock', ({ device }) => device.flowLock());
+    onAction('unlock', ({ device }) => device.flowUnlock());
+    onAction('keep_unlocked', ({ device }) => device.flowKeepUnlocked());
+    onAction('stop_keep_unlocked', ({ device }) => device.flowStopKeepUnlocked());
+    onAction('set_auto_lock', ({ device, seconds }) => device.flowSetAutoLock(seconds));
+    this.homey.flow.getConditionCard('is_locked')
+      .registerRunListener(({ device }) => device.flowIsLocked());
   }
 
   async _login(data) {

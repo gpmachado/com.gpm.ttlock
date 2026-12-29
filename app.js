@@ -5,8 +5,8 @@ const { TTLockClient, TTLockError } = require('./lib/TTLockClient');
 const { PinGuard } = require('./lib/PinGuard');
 
 const LOG_SIZE = 300;
-// Failures that need their own explanation when opening.
-const UNLOCK_ERRORS = { '-2012': 'gateway', '-3002': 'gateway', '-3003': 'busy', '-3037': 'busy', '-4043': 'remote_off' };
+// Failures that need their own explanation when controlling a lock.
+const COMMAND_ERRORS = { '-2012': 'gateway', '-3002': 'gateway', '-3003': 'busy', '-3037': 'busy', '-4043': 'remote_off' };
 
 class TTLockApp extends Homey.App {
 
@@ -92,7 +92,7 @@ class TTLockApp extends Homey.App {
     this.debug('PIN removed, opening is off');
   }
 
-  /** The only way to open a lock. Returns { ok, message, blockedUntil } for the keypad. */
+  /** The only way to open a lock from the keypad. Returns { ok, message, blockedUntil } for the keypad. */
   async unlock({ lockId, pin }) {
     const device = this.homey.drivers.getDriver('lock').getDevices()
       .find(candidate => candidate.getData().id === lockId);
@@ -108,8 +108,7 @@ class TTLockApp extends Homey.App {
       await device.unlock();
       return { ok: true, message: this.homey.__('keypad.opened') };
     } catch (err) {
-      if (UNLOCK_ERRORS[err.code]) err.kind = UNLOCK_ERRORS[err.code];
-      return fail(this.errorMessage(err));
+      return fail(this.commandErrorMessage(err));
     }
   }
 
@@ -158,6 +157,12 @@ class TTLockApp extends Homey.App {
   _store(id, account) {
     const accounts = this.homey.settings.get('accounts') || {};
     this.homey.settings.set('accounts', { ...accounts, [id]: account });
+  }
+
+  /** Like errorMessage, for commands that go through the gateway to the lock. */
+  commandErrorMessage(err) {
+    if (COMMAND_ERRORS[err.code]) err.kind = COMMAND_ERRORS[err.code];
+    return this.errorMessage(err);
   }
 
   errorMessage(err) {

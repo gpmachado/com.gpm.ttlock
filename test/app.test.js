@@ -26,7 +26,7 @@ const LOGIN = { username: 'me@example.com', password: 'hunter2' };
 
 async function cloud(t) {
   const state = {
-    calls: [], token: 'a1', refresh: 'r1', records: [], fail: null, refreshes: 0, opened: [],
+    calls: [], token: 'a1', refresh: 'r1', records: [], fail: null, refreshes: 0, opened: [], commands: [], openState: 0,
     gateways: [{ gatewayId: 3, isOnline: 1 }, { gatewayId: 4, isOnline: 1 }],
     near: [{ gatewayId: 3 }],
     locks: [{ lockId: 7, lockAlias: 'Drawer', electricQuantity: 50, lockData: 'KEY', noKeyPwd: '999111' }],
@@ -64,6 +64,12 @@ async function cloud(t) {
         state.opened.push(p.lockId);
         return reply(state.unlockError ? { errcode: state.unlockError, errmsg: 'no' } : { errcode: 0 });
       }
+      if (['/v3/lock/lock', '/v3/lock/configPassageMode', '/v3/lock/setAutoLockTime'].includes(req.url)) {
+        const name = req.url.split('/').pop();
+        state.commands.push({ name, ...p });
+        return reply({ errcode: (state.commandErrors || {})[name] || 0, errmsg: 'no' });
+      }
+      if (req.url === '/v3/lock/queryOpenState') return reply({ state: state.openState });
       if (req.url === '/v3/gateway/list') return page(state.gateways);
       if (req.url === '/v3/gateway/listByLock') return reply({ list: state.near });
       if (req.url === '/v3/lockRecord/list') {
@@ -102,12 +108,15 @@ async function setup(server) {
       set: (k, v) => { settings[k] = structuredClone(v); },
       unset: k => { delete settings[k]; },
     },
-    setTimeout: () => 1,
+    // Runs only the short wait before a state check, not the polling timers.
+    setTimeout: (fn, delay) => { if (delay === 3000) setImmediate(fn); return 1; },
     dashboards: { getWidget: () => ({ registerSettingAutocompleteListener: () => {} }) },
     clearTimeout: () => {},
     clock: { getTimezone: () => 'America/Sao_Paulo' },
     notifications: { createNotification: async n => notifications.push(n.excerpt) },
     flow: {
+      getActionCard: id => ({ registerRunListener: fn => { listeners[id] = fn; } }),
+      getConditionCard: id => ({ registerRunListener: fn => { listeners[id] = fn; } }),
       getDeviceTriggerCard: id => ({
         registerRunListener: fn => { listeners[id] = fn; },
         trigger: async (device, tokens, state) => triggers.push({ id, tokens, state }),
@@ -128,6 +137,7 @@ async function setup(server) {
     const values = {};
     const deviceSettings = { poll_interval: 60, notify_opened: true, notify_problems: true };
     const device = Object.assign(new LockDevice(), {
+      deviceSettings,
       homey,
       driver,
       values,
@@ -480,16 +490,19 @@ test('opening problems are explained', async t => {
   }
 });
 
-test('only the keypad can open: no Flow action, no writable capability', () => {
+test('only the keypad and permitted Flows can open: no writable capability', () => {
   const read = f => fs.readFileSync(path.join(__dirname, '..', f), 'utf8');
   const manifest = JSON.parse(read('app.json'));
-  assert.equal(manifest.flow.actions, undefined);
+  const setting = manifest.drivers[0].settings.find(({ id }) => id === 'allow_flow_open');
+  assert.equal(setting.value, false);
   assert.ok(Object.values(manifest.capabilities).every(c => c.setable === false));
   assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery']);
   const callers = ['app.js', 'api.js', 'drivers/lock/driver.js', 'drivers/lock/device.js', 'widgets/keypad/api.js']
     .flatMap(f => [...read(f).matchAll(/[\w.]+\.unlock\(/g)].map(m => `${f} ${m[0]}`));
   assert.deepEqual(callers, [
-    'app.js device.unlock(', 'drivers/lock/device.js client.unlock(', 'widgets/keypad/api.js homey.app.unlock(',
+    'app.js device.unlock(',
+    'drivers/lock/device.js this.unlock(', 'drivers/lock/device.js this.unlock(',
+    'widgets/keypad/api.js homey.app.unlock(',
   ]);
 });
 
@@ -513,4 +526,62 @@ test('the first of two people is not an opening, the second one is', async t => 
   server.records = [record(20, { recordType: 84 }), ...server.records];
   await device.poll();
   assert.deepEqual(env.triggers.map(e => e.id), ['lock_opened']);
+});
+
+test('without permission a Flow can lock but not open', async t => {
+  const { server, env, device } = await paired(t);
+  for (const id of ['unlock', 'keep_unlocked', 'set_auto_lock']) {
+    await assert.rejects(env.listeners[id]({ device, seconds: 0 }), { message: locale.flow.not_allowed });
+  }
+  assert.deepEqual([server.opened, server.commands], [[], []]);
+  await env.listeners.lock({ device });
+  await env.listeners.stop_keep_unlocked({ device });
+  assert.deepEqual(server.commands.map(c => c.name), ['lock', 'configPassageMode', 'lock']);
+  assert.equal(server.commands[1].passageMode, '2');
+  assert.equal(env.notifications.length, 0);
+});
+
+test('with permission a Flow can open, keep open and set auto-lock', async t => {
+  const { server, env, device } = await paired(t);
+  device.deviceSettings.allow_flow_open = true;
+  await env.listeners.unlock({ device });
+  await env.listeners.keep_unlocked({ device });
+  await env.listeners.set_auto_lock({ device, seconds: 0 });
+  assert.equal(server.opened.length, 2);
+  const [passage, autoLock] = server.commands;
+  assert.deepEqual([passage.passageMode, passage.isAllDay, passage.weekDays, passage.type], ['1', '1', '[1,2,3,4,5,6,7]', '2']);
+  assert.deepEqual([autoLock.seconds, autoLock.type], ['0', '2']);
+});
+
+test('passage mode is undone when the lock does not open', async t => {
+  const { server, env, device } = await paired(t);
+  device.deviceSettings.allow_flow_open = true;
+  server.unlockError = -4043;
+  await assert.rejects(env.listeners.keep_unlocked({ device }), { message: locale.error.remote_off });
+  assert.deepEqual(server.commands.map(c => c.passageMode), ['1', '2']);
+});
+
+test('a door that is not confirmed locked fails the Flow and is reported', async t => {
+  const { server, env, device } = await paired(t);
+  for (const [state, key] of [[1, 'still_open'], [2, 'not_confirmed']]) {
+    server.openState = state;
+    await assert.rejects(env.listeners.lock({ device }), { message: locale.flow[key] });
+  }
+  assert.equal(env.notifications.length, 2);
+  assert.match(env.notifications[0], /may not be locked/);
+
+  // Passage mode may be unsupported: the door is still locked, and the problem is still reported.
+  server.openState = 0;
+  server.commandErrors = { configPassageMode: -3003 };
+  await assert.rejects(env.listeners.stop_keep_unlocked({ device }), { message: locale.error.busy });
+  assert.equal(server.commands.at(-1).name, 'lock');
+});
+
+test('the condition reads the live state, and does not guess', async t => {
+  const { server, env, device } = await paired(t);
+  assert.equal(await env.listeners.is_locked({ device }), true);
+  server.openState = 1;
+  assert.equal(await env.listeners.is_locked({ device }), false);
+  server.openState = 2;
+  await assert.rejects(env.listeners.is_locked({ device }), { message: locale.flow.unknown_state });
 });

@@ -13,6 +13,9 @@ const PASSING_ERRORS = ['network', 'api'];
 const PASSING_ERROR_LIMIT = 3;
 // Time for the gateway to upload the record of a remote opening.
 const RECORD_DELAY = 10 * 1000;
+// Time for the bolt to move before asking the lock for its state.
+const CONFIRM_DELAY = 3 * 1000;
+const CONFIRM_ATTEMPTS = 2;
 const LIMIT_PAUSE = 60 * MINUTE;
 // After an outage, old events are still notified but no longer start Flows.
 const FLOW_MAX_AGE = 60 * MINUTE;
@@ -170,11 +173,113 @@ class LockDevice extends Homey.Device {
       .catch(err => this.homey.app.debug(`Notification FAILED: ${err.message}`));
   }
 
-  /** Called by the app after the PIN check, never directly. */
-  async unlock() {
+  _client() {
     const client = this.homey.app.getClient(this.getStoreValue('accountId'));
     if (!client) throw new TTLockError('session', 'No stored account');
-    await client.unlock(Number(this.getData().id));
+    return client;
+  }
+
+  /**
+   * Runs one Flow command at a time, because the gateway refuses parallel ones.
+   * @param {string} name for the debug log
+   * @param {function(TTLockClient, number): Promise} command gets the client and the lock id
+   * @returns {Promise} the command's result; rejects with a message for the user
+   */
+  _command(name, command) {
+    const run = async () => {
+      try {
+        const result = await command(this._client(), Number(this.getData().id));
+        this.homey.app.debug(`Flow: ${name} ok`);
+        return result;
+      } catch (err) {
+        this.homey.app.debug(`Flow: ${name} FAILED ${err.message}`);
+        throw new Error(this.homey.app.commandErrorMessage(err));
+      }
+    };
+    const result = (this.commands || Promise.resolve()).then(run);
+    this.commands = result.catch(() => {});
+    return result;
+  }
+
+  /** Off by default: whoever can start a Flow could otherwise open the door. */
+  _requireFlowOpening() {
+    if (this.getSetting('allow_flow_open') !== true) throw new Error(this.homey.__('flow.not_allowed'));
+  }
+
+  /** Locks, and rejects unless the lock itself confirms it. */
+  async _lockAndConfirm(client, lockId) {
+    await client.lock(lockId);
+    this._schedule(RECORD_DELAY);
+    let locked = null;
+    for (let i = 0; i < CONFIRM_ATTEMPTS && !locked; i++) {
+      await new Promise(resolve => { this.homey.setTimeout(resolve, CONFIRM_DELAY); });
+      locked = await client.isLocked(lockId);
+    }
+    if (locked === false) throw new Error(this.homey.__('flow.still_open'));
+    if (locked === null) throw new Error(this.homey.__('flow.not_confirmed'));
+  }
+
+  // Also on the timeline: nobody may be looking when a Flow fails to lock the door.
+  async _reportLockFailure(promise) {
+    try {
+      await promise;
+    } catch (err) {
+      await this.notify('lock_failed', { reason: err.message });
+      throw err;
+    }
+  }
+
+  async flowLock() {
+    await this._reportLockFailure(this._command('lock', (client, id) => this._lockAndConfirm(client, id)));
+  }
+
+  async flowUnlock() {
+    this._requireFlowOpening();
+    await this._command('unlock', () => this.unlock());
+  }
+
+  /** Unlocks and stays unlocked, until flowStopKeepUnlocked() or someone locks it by hand. */
+  async flowKeepUnlocked() {
+    this._requireFlowOpening();
+    await this._command('keep unlocked', async (client, id) => {
+      await client.setPassageMode(id, true);
+      try {
+        await this.unlock();
+      } catch (err) {
+        // Otherwise the next normal opening would leave the door unlocked.
+        await client.setPassageMode(id, false)
+          .catch(undo => this.homey.app.debug(`Passage mode may still be on: ${undo.message}`));
+        throw err;
+      }
+    });
+  }
+
+  /** Ends passage mode and locks. Always tries to lock, even if the first step fails. */
+  async flowStopKeepUnlocked() {
+    await this._reportLockFailure(this._command('stop keeping unlocked', async (client, id) => {
+      let failure;
+      await client.setPassageMode(id, false).catch(err => { failure = err; });
+      await this._lockAndConfirm(client, id);
+      if (failure) throw failure;
+    }));
+  }
+
+  /** @param {number} seconds 0 turns auto-lock off */
+  async flowSetAutoLock(seconds) {
+    this._requireFlowOpening();
+    await this._command(`auto-lock ${seconds} s`, (client, id) => client.setAutoLock(id, seconds));
+  }
+
+  /** @returns {Promise<boolean>} rejects when the lock does not know its state */
+  async flowIsLocked() {
+    const locked = await this._command('read state', (client, id) => client.isLocked(id));
+    if (locked === null) throw new Error(this.homey.__('flow.unknown_state'));
+    return locked;
+  }
+
+  /** Called after the PIN check or the Flow permission check, never directly. */
+  async unlock() {
+    await this._client().unlock(Number(this.getData().id));
     // The opening shows up as a record, which updates the device and the timeline.
     this._schedule(RECORD_DELAY);
   }

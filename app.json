@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.gpm.ttlock",
-  "version": "0.1.0",
+  "version": "0.2.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -264,6 +264,120 @@
           }
         ]
       }
+    ],
+    "conditions": [
+      {
+        "id": "is_locked",
+        "title": {
+          "en": "The lock !{{is|is not}} locked"
+        },
+        "hint": {
+          "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      }
+    ],
+    "actions": [
+      {
+        "id": "lock",
+        "title": {
+          "en": "Lock"
+        },
+        "hint": {
+          "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "unlock",
+        "title": {
+          "en": "Unlock"
+        },
+        "hint": {
+          "en": "Unlocks once. If auto-lock is on, the lock locks again by itself. First allow it in the device settings."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "keep_unlocked",
+        "title": {
+          "en": "Unlock and keep unlocked"
+        },
+        "hint": {
+          "en": "Turns on passage mode for all days and hours, then unlocks. Replaces a passage mode schedule made in the TTLock phone app. First allow it in the device settings."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "stop_keep_unlocked",
+        "title": {
+          "en": "Stop keeping unlocked and lock"
+        },
+        "hint": {
+          "en": "Turns off passage mode, locks, then checks that the lock confirms it."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          }
+        ]
+      },
+      {
+        "id": "set_auto_lock",
+        "title": {
+          "en": "Set auto-lock"
+        },
+        "titleFormatted": {
+          "en": "Set auto-lock to [[seconds]] seconds"
+        },
+        "hint": {
+          "en": "0 turns auto-lock off. The lock itself decides which values it accepts. First allow it in the device settings."
+        },
+        "args": [
+          {
+            "type": "device",
+            "name": "device",
+            "filter": "driver_id=lock"
+          },
+          {
+            "name": "seconds",
+            "type": "number",
+            "title": {
+              "en": "Seconds"
+            },
+            "min": 0,
+            "max": 900,
+            "step": 1,
+            "value": 5
+          }
+        ]
+      }
     ]
   },
   "drivers": [
@@ -356,6 +470,17 @@
             "en": "Notify when the lock becomes unavailable, and when it is back"
           },
           "value": true
+        },
+        {
+          "id": "allow_flow_open",
+          "type": "checkbox",
+          "label": {
+            "en": "I understand the risk: allow Flows to unlock this lock"
+          },
+          "hint": {
+            "en": "Anyone who can start or edit Flows on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+          },
+          "value": false
         }
       ]
     }

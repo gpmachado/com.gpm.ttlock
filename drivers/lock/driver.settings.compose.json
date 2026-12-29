@@ -38,5 +38,16 @@
       "en": "Notify when the lock becomes unavailable, and when it is back"
     },
     "value": true
+  },
+  {
+    "id": "allow_flow_open",
+    "type": "checkbox",
+    "label": {
+      "en": "I understand the risk: allow Flows to unlock this lock"
+    },
+    "hint": {
+      "en": "Anyone who can start or edit Flows on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+    },
+    "value": false
   }
 ]

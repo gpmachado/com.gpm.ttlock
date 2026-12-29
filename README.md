@@ -11,9 +11,10 @@ This is a community app. It is not made or endorsed by TTLock, and it is not in 
 - Shows the last event, who caused it, when, and the battery level.
 - Starts Flows when the lock is opened, when access is denied, or when the lock raises an alert.
 - Writes these events to the Homey Timeline, and also when the lock or its gateway goes offline.
-- Opens the lock from the **Lock keypad** widget, only with a PIN and only if you create one. There is no Flow card to open the lock.
-
-It does not lock the door or show whether it is locked.
+- Opens the lock from the **Lock keypad** widget, only with a PIN and only if you create one.
+- Locks from a Flow, and checks that the lock confirms it.
+- Unlocks or keeps the lock unlocked from a Flow, only if you allow it in the device settings.
+- Checks in a Flow whether the lock is locked. The device itself does not show a live locked state.
 
 ## What you need
 
@@ -61,6 +62,23 @@ If you have more than one Homey, choose one first with `homey select`.
 After 5 wrong PINs the keypad is blocked for 15 minutes. **Turn off opening** in the app's settings removes the PIN.
 
 Openings from the keypad appear as *remotely through the gateway*, under the TTLock account that Homey uses. There is one PIN for everyone.
+
+## 5. Control from Flows (optional)
+
+| Card | Needs permission |
+| --- | --- |
+| And: The lock is locked | No |
+| Then: Lock | No |
+| Then: Stop keeping unlocked and lock | No |
+| Then: Unlock | Yes |
+| Then: Unlock and keep unlocked | Yes |
+| Then: Set auto-lock to ... seconds (0 is off) | Yes |
+
+To give permission, tick **I understand the risk: allow Flows to unlock this lock** in the device settings. It is off by default: once on, anyone who can start or edit Flows on your Homey can open the door without a PIN. **Remote Unlock** must also be on in the TTLock phone app.
+
+*Unlock and keep unlocked* uses TTLock's passage mode, and replaces a passage mode schedule made in the TTLock phone app. Not every lock supports it.
+
+If a Flow cannot confirm that the door is locked, it gets an error and a notification is added to the Timeline.
 
 ## Good to know
 

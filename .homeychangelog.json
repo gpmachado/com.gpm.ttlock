@@ -1,1 +1,8 @@
-{ "0.1.0": { "en": "First version: monitor TTLock locks" } }
+{
+  "0.1.0": {
+    "en": "First version: monitor TTLock locks"
+  },
+  "0.2.0": {
+    "en": "Flow cards to lock, unlock, keep unlocked, set auto-lock and check whether the lock is locked. Opening from a Flow is off until you allow it."
+  }
+}
