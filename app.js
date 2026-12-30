@@ -173,14 +173,25 @@ class TTLockApp extends Homey.App {
   }
 
   /** Forgets accounts that no lock uses any more. */
-  pruneAccounts(usedIds) {
+  /** @returns {Array<{ id: string, name: string }>} the connected TTLock accounts, without tokens */
+  getAccounts() {
+    return Object.entries(this.homey.settings.get('accounts') || {})
+      .map(([id, { name }]) => ({ id, name: name || `TTLock ${id}` }));
+  }
+
+  /**
+   * Forgets an account. Its devices stay in Homey, but need a repair to work again.
+   * @param {string} id
+   */
+  disconnectAccount(id) {
     const accounts = this.homey.settings.get('accounts') || {};
-    for (const id of Object.keys(accounts)) {
-      if (usedIds.includes(id)) continue;
-      delete accounts[id];
-      this.clients.delete(id);
-    }
+    delete accounts[id];
     this.homey.settings.set('accounts', accounts);
+    this.clients.delete(id);
+    for (const device of this.homey.drivers.getDriver('lock').getDevices()) {
+      if (device.getStoreValue('accountId') === id) device.restart();
+    }
+    this.debug('Account disconnected');
   }
 
   _store(id, account) {

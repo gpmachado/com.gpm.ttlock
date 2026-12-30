@@ -21,7 +21,6 @@ class GatewayDevice extends Homey.Device {
 
   async onDeleted() {
     this.homey.clearTimeout(this.timer);
-    this.driver.pruneAccounts(this);
   }
 
   restart() {

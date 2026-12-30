@@ -31,6 +31,10 @@
   </form>
   <p data-i18n="settings.note"></p>
 
+  <h2 class="homey-title" data-i18n="accounts.title"></h2>
+  <p data-i18n="accounts.intro"></p>
+  <div id="accounts"></div>
+
   <h2 class="homey-title" data-i18n="pin.title"></h2>
   <p data-i18n="pin.intro"></p>
   <p data-i18n="pin.warning"></p>
@@ -99,6 +103,36 @@
         });
       });
 
+      function loadAccounts() {
+        Homey.api('GET', '/accounts', null, function (err, accounts) {
+          if (err) return Homey.alert(err.message || String(err));
+          var list = document.getElementById('accounts');
+          list.textContent = accounts.length ? '' : Homey.__('accounts.none');
+          accounts.forEach(function (account) {
+            var name = document.createElement('p');
+            var button = document.createElement('button');
+            name.textContent = account.name;
+            button.type = 'button';
+            button.className = 'homey-button-danger-full';
+            button.textContent = Homey.__('accounts.disconnect');
+            button.addEventListener('click', function () { disconnect(account.id); });
+            list.appendChild(name);
+            list.appendChild(button);
+          });
+        });
+      }
+
+      function disconnect(id) {
+        Homey.confirm(Homey.__('accounts.confirm'), null, function (err, yes) {
+          if (err || !yes) return;
+          Homey.api('DELETE', '/accounts/' + encodeURIComponent(id), null, function (error) {
+            if (error) return Homey.alert(error.message || String(error));
+            loadAccounts();
+            Homey.alert(Homey.__('accounts.done'));
+          });
+        });
+      }
+
       var pinSubmit = document.getElementById('pinSubmit');
       var pinClear = document.getElementById('pinClear');
       var value = function (id) { return document.getElementById(id).value; };
@@ -147,6 +181,7 @@
       document.getElementById('target').addEventListener('change', loadPin);
 
       load();
+      loadAccounts();
       loadPin();
       Homey.ready();
     }

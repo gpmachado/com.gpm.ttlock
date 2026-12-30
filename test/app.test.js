@@ -160,6 +160,10 @@ async function setup(server) {
       getClass: () => device.class || 'lock',
       setClass: async value => { device.class = value; },
       hasCapability: k => device.capabilities.includes(k),
+      options: {},
+      getCapabilityOptions: k => device.options[k] || {},
+      setCapabilityOptions: async (k, v) => { device.options[k] = v; },
+      registerCapabilityListener: (k, fn) => { device.set = { ...device.set, [k]: fn }; },
       addCapability: async k => { device.capabilities.push(k); },
       setCapabilityValue: async (k, v) => {
         assert.ok(device.hasCapability(k), `missing capability ${k}`);
@@ -318,10 +322,51 @@ test('repair refuses an account without this lock', async t => {
   await assert.rejects(session.handlers.login(LOGIN), { message: locale.error.wrong_account });
 });
 
-test('deleting the last lock forgets the account', async t => {
-  const { env, device } = await paired(t);
+test('the account stays connected until the user disconnects it', async t => {
+  const { server, env, device } = await paired(t);
+  const logins = () => server.calls.filter(c => c.url === '/oauth2/token').length;
+  const before = logins();
+  const open = async () => {
+    const session = env.session();
+    await env.driver.onPair(session);
+    return session.handlers;
+  };
   await device.onDeleted();
+  env.driver.getDevices().pop();
+  const again = await open();
+  assert.equal(await again.find_connected(), 'new', 'no password after deleting every device');
+  for (const found of await again.list_devices()) env.makeDevice(found);
+  assert.equal(await (await open()).find_connected(), 'added');
+  assert.equal(logins(), before);
+
+  const homey = env.app.homey;
+  const [account, ...others] = await api.getAccounts({ homey });
+  assert.deepEqual([account.id, others.length], ['5', 0]);
+  assert.match(account.name, /^.{2}\*\*\*/);
+  assert.ok(!JSON.stringify([account, env.settings]).includes(LOGIN.username));
+  await api.disconnectAccount({ homey, params: { id: '5' } });
   assert.deepEqual(env.settings.accounts, {});
+  assert.equal(await (await open()).find_connected(), 'none');
+  const lock = env.driver.getLockDevices()[0];
+  lock._schedule = () => {};
+  await lock._run();
+  assert.equal(lock.reason, locale.error.session);
+});
+
+test('the standard lock status cannot open the lock', async t => {
+  const { server, device } = await paired(t);
+  assert.deepEqual(device.options.locked, { setable: false });
+  await device.poll();
+  assert.equal(device.values.locked, true);
+  device.deviceSettings.allow_flow_open = true;
+  await assert.rejects(device.set.locked(false), { message: locale.flow.no_direct_unlock });
+  assert.deepEqual(server.opened, []);
+  await device.set.locked(true);
+  assert.equal(server.commands.at(-1).name, 'lock');
+  server.openState = 2;
+  device.stateDue = 0;
+  await device.poll();
+  assert.equal(device.values.locked, null, 'unknown is not shown as locked');
 });
 
 test('the debug log shows what happened, without secrets or user names', async t => {
@@ -512,7 +557,10 @@ test('only the keypad and permitted Flows can open: no writable capability', () 
   const setting = manifest.drivers[0].settings.find(({ id }) => id === 'allow_flow_open');
   assert.equal(setting.value, false);
   assert.ok(Object.values(manifest.capabilities).every(c => c.setable === false));
-  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery', 'measure_signal_strength']);
+  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['locked', 'measure_battery', 'measure_signal_strength']);
+  assert.deepEqual(manifest.drivers[0].capabilitiesOptions.locked, { setable: false });
+  // These ids belong to Homey's own cards for a lock.
+  assert.ok(manifest.flow.actions.every(({ id }) => id !== 'lock' && id !== 'unlock'));
   for (const card of [...manifest.flow.triggers, ...manifest.flow.conditions, ...manifest.flow.actions]) {
     const { filter } = card.args.find(({ type }) => type === 'device');
     assert.match(filter, /driver_id=lock&capabilities=ttlock_last_event/, `${card.id} must not offer a gateway`);
@@ -550,11 +598,11 @@ test('the first of two people is not an opening, the second one is', async t => 
 
 test('without permission a Flow can lock but not open', async t => {
   const { server, env, device } = await paired(t);
-  for (const id of ['unlock', 'keep_unlocked', 'set_auto_lock']) {
+  for (const id of ['unlock_once', 'keep_unlocked', 'set_auto_lock']) {
     await assert.rejects(env.listeners[id]({ device, seconds: 0 }), { message: locale.flow.not_allowed });
   }
   assert.deepEqual([server.opened, server.commands], [[], []]);
-  await env.listeners.lock({ device });
+  await env.listeners.lock_and_check({ device });
   await env.listeners.stop_keep_unlocked({ device });
   assert.deepEqual(server.commands.map(c => c.name), ['lock', 'configPassageMode', 'lock']);
   assert.equal(server.commands[1].passageMode, '2');
@@ -564,7 +612,7 @@ test('without permission a Flow can lock but not open', async t => {
 test('with permission a Flow can open, keep open and set auto-lock', async t => {
   const { server, env, device } = await paired(t);
   device.deviceSettings.allow_flow_open = true;
-  await env.listeners.unlock({ device });
+  await env.listeners.unlock_once({ device });
   await env.listeners.keep_unlocked({ device });
   await env.listeners.set_auto_lock({ device, seconds: 0 });
   assert.equal(server.opened.length, 2);
@@ -585,7 +633,7 @@ test('a door that is not confirmed locked fails the Flow and is reported', async
   const { server, env, device } = await paired(t);
   for (const [state, key] of [[1, 'still_open'], [2, 'not_confirmed']]) {
     server.openState = state;
-    await assert.rejects(env.listeners.lock({ device }), { message: locale.flow[key] });
+    await assert.rejects(env.listeners.lock_and_check({ device }), { message: locale.flow[key] });
   }
   assert.equal(env.notifications.length, 2);
   assert.match(env.notifications[0], /may not be locked/);
@@ -647,8 +695,8 @@ test('locks that share a gateway get one command at a time, also from the keypad
   second.deviceSettings.allow_flow_open = true;
   server.slow = true;
   const results = await Promise.all([
-    env.listeners.lock({ device }),
-    env.listeners.unlock({ device: second }),
+    env.listeners.lock_and_check({ device }),
+    env.listeners.unlock_once({ device: second }),
     env.listeners.is_locked({ device: second }),
     open(env, PIN),
   ]);
@@ -659,7 +707,7 @@ test('locks that share a gateway get one command at a time, also from the keypad
   // A failed command does not hold up the next one.
   server.commandErrors = { lock: -3003 };
   const [failed, next] = await Promise.allSettled([
-    env.listeners.lock({ device }), env.listeners.is_locked({ device: second }),
+    env.listeners.lock_and_check({ device }), env.listeners.is_locked({ device: second }),
   ]);
   assert.deepEqual([failed.status, next.status], ['rejected', 'fulfilled']);
 });
@@ -714,7 +762,7 @@ test('a state that cannot be read is unknown, never the old one', async t => {
   assert.equal(stateReads(server), reads, 'no retry on every poll');
 
   delete server.stateError;
-  await env.listeners.lock({ device });
+  await env.listeners.lock_and_check({ device });
   assert.equal(device.values.ttlock_state, 'Locked', 'Flow commands update it too');
 });
 
@@ -727,7 +775,7 @@ test('locks and gateways are added in one go, and later without a password', asy
     return handlers;
   };
   const first = await start();
-  assert.equal(await first.find_connected(), 0, 'no account yet: sign in');
+  assert.equal(await first.find_connected(), 'none', 'no account yet: sign in');
   await first.login(LOGIN);
   const list = await first.list_devices();
   assert.deepEqual(list.map(({ name, data }) => [name, data.id]),
@@ -753,7 +801,7 @@ test('locks and gateways are added in one go, and later without a password', asy
   const logins = () => server.calls.filter(c => c.url === '/oauth2/token').length;
   const signedIn = logins();
   const second = await start();
-  assert.equal(await second.find_connected(), 2);
+  assert.equal(await second.find_connected(), 'new');
   await second.use_connected();
   assert.deepEqual((await second.list_devices()).map(({ data, store }) => [data.id, store.accountId]),
     [['8', '5'], ['gateway-4', '5']]);
@@ -762,7 +810,7 @@ test('locks and gateways are added in one go, and later without a password', asy
   // Access revoked: ask for the password again, without breaking the pairing.
   server.token = 'revoked';
   server.refresh = 'revoked';
-  assert.equal(await second.find_connected(), 0);
+  assert.equal(await second.find_connected(), 'none');
   await second.login(LOGIN);
   assert.equal((await second.list_devices()).length, 4);
 });

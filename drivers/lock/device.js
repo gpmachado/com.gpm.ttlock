@@ -19,8 +19,8 @@ const CONFIRM_ATTEMPTS = 2;
 const STATE_INTERVAL = 30 * MINUTE;
 // While unlocked, the state is read again sooner: not every lock reports that it locked itself.
 const UNLOCKED_INTERVAL = 2 * MINUTE;
-// Added in 0.4.0, also to locks that are already in Homey.
-const NEW_CAPABILITIES = ['ttlock_state', 'measure_signal_strength'];
+// Also added to locks that were in Homey before these existed.
+const NEW_CAPABILITIES = ['locked', 'ttlock_state', 'measure_signal_strength'];
 const LIMIT_PAUSE = 60 * MINUTE;
 // After an outage, old events are still notified but no longer start Flows.
 const FLOW_MAX_AGE = 60 * MINUTE;
@@ -31,6 +31,15 @@ class LockDevice extends Homey.Device {
     for (const id of NEW_CAPABILITIES) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
+    // Only a status: opening needs the keypad or a permitted Flow card.
+    if (this.getCapabilityOptions('locked').setable !== false) {
+      await this.setCapabilityOptions('locked', { setable: false });
+    }
+    // In case something sets it anyway. Locking is always allowed.
+    this.registerCapabilityListener('locked', async locked => {
+      if (!locked) throw new Error(this.homey.__('flow.no_direct_unlock'));
+      await this.flowLock();
+    });
     this.restart();
   }
 
@@ -40,7 +49,6 @@ class LockDevice extends Homey.Device {
 
   async onDeleted() {
     this._stop();
-    this.driver.pruneAccounts(this);
   }
 
   async onSettings({ newSettings, changedKeys }) {
@@ -162,6 +170,7 @@ class LockDevice extends Homey.Device {
       this.stateDue = Date.now() + wait;
       const state = { true: 'locked', false: 'unlocked' }[locked] || 'unknown';
       this.homey.app.debug(`State: ${state}`);
+      await this.setCapabilityValue('locked', locked);
       await this.setCapabilityValue('ttlock_state', this.homey.__(`state.${state}`));
     }
   }

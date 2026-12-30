@@ -14,8 +14,11 @@
 
     Homey.emit('has_key').then(function (hasKey) {
       if (!hasKey) return show('ttlock-no-key');
-      return Homey.emit('find_connected').then(function (count) {
-        show(count ? 'ttlock-connected' : 'ttlock-form');
+      return Homey.emit('find_connected').then(function (state) {
+        if (state === 'none') return show('ttlock-form');
+        document.getElementById('ttlock-connected-text').textContent = Homey.__('login.connected_' + state);
+        document.getElementById('ttlock-use-connected').hidden = state !== 'new';
+        show('ttlock-connected');
       });
     }).catch(function () {
       show('ttlock-form');
@@ -64,7 +67,7 @@
 <p id="ttlock-no-key" data-i18n="error.no_key" hidden></p>
 
 <div id="ttlock-connected" hidden>
-  <p data-i18n="login.connected"></p>
+  <p id="ttlock-connected-text"></p>
   <button id="ttlock-use-connected" class="homey-button-primary-full" type="button" data-i18n="login.use_connected"></button>
   <br>
   <button id="ttlock-other-account" class="homey-button-secondary-full" type="button" data-i18n="login.other_account"></button>

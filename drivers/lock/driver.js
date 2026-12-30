@@ -4,7 +4,6 @@ const Homey = require('homey');
 const LockDevice = require('./device');
 const GatewayDevice = require('./gateway');
 
-const PRUNE_DELAY = 5 * 60 * 1000;
 
 const isGateway = device => device.getData().type === 'gateway';
 
@@ -32,8 +31,8 @@ class LockDriver extends Homey.Driver {
     this.alertTrigger = this.homey.flow.getDeviceTriggerCard('lock_alert');
 
     const onAction = (id, run) => this.homey.flow.getActionCard(id).registerRunListener(run);
-    onAction('lock', ({ device }) => device.flowLock());
-    onAction('unlock', ({ device }) => device.flowUnlock());
+    onAction('lock_and_check', ({ device }) => device.flowLock());
+    onAction('unlock_once', ({ device }) => device.flowUnlock());
     onAction('unlock_with_pin', ({ device, pin }) => device.flowUnlockWithPin(pin));
     onAction('keep_unlocked', ({ device }) => device.flowKeepUnlocked());
     onAction('stop_keep_unlocked', ({ device }) => device.flowStopKeepUnlocked());
@@ -67,10 +66,14 @@ class LockDriver extends Homey.Driver {
     ];
   }
 
-  /** Devices of the connected accounts that are not in Homey yet. */
+  /**
+   * Devices of the connected accounts that are not in Homey yet.
+   * @returns {Promise<{ found: Array<object>, usable: boolean }>} usable: an account still works
+   */
   async _findConnected() {
     const known = new Set(this.getDevices().map(device => device.getData().id));
     const found = [];
+    let usable = false;
     for (const accountId of Object.keys(this.homey.settings.get('accounts') || {})) {
       try {
         for (const device of await this._findDevices(this.homey.app.getClient(accountId), accountId)) {
@@ -78,12 +81,13 @@ class LockDriver extends Homey.Driver {
           known.add(device.data.id);
           found.push(device);
         }
+        usable = true;
       } catch (err) {
         // The user can sign in again.
         this.homey.app.debug(`Connected account not usable: ${err.message}`);
       }
     }
-    return found;
+    return { found, usable };
   }
 
   async _login(data) {
@@ -106,10 +110,12 @@ class LockDriver extends Homey.Driver {
     let connected = [];
     this._handleKeyCheck(session);
 
-    // How many devices can be added without signing in again.
+    // 'new': devices can be added without signing in. 'added': all are in Homey. 'none': sign in.
     session.setHandler('find_connected', async () => {
-      connected = await this._findConnected();
-      return connected.length;
+      const { found, usable } = await this._findConnected();
+      connected = found;
+      if (found.length) return 'new';
+      return usable ? 'added' : 'none';
     });
 
     session.setHandler('use_connected', async () => {
@@ -123,40 +129,25 @@ class LockDriver extends Homey.Driver {
     });
 
     session.setHandler('list_devices', async () => {
-      this.homey.clearTimeout(this.pruneTimer);
       if (!login) return connected;
       const accountId = this.homey.app.saveClient(login.client);
       return login.devices.map(device => ({ ...device, store: { accountId } }));
-    });
-
-    // If pairing was cancelled the account is unused. Wait, because on success
-    // the new device may not be registered yet when the session closes.
-    session.setHandler('disconnect', async () => {
-      this.homey.clearTimeout(this.pruneTimer);
-      this.pruneTimer = this.homey.setTimeout(() => this.pruneAccounts(), PRUNE_DELAY);
     });
   }
 
   async onRepair(session, device) {
     this._handleKeyCheck(session);
     // A repair is a new sign-in.
-    session.setHandler('find_connected', async () => 0);
+    session.setHandler('find_connected', async () => 'none');
     session.setHandler('login', async data => {
       const { client, devices } = await this._login(data);
       if (!devices.some(({ data: { id } }) => id === device.getData().id)) {
         throw new Error(this.homey.__('error.wrong_account'));
       }
       await device.setStoreValue('accountId', this.homey.app.saveClient(client));
-      this.pruneAccounts();
       device.restart();
       return true;
     });
-  }
-
-  pruneAccounts(removed) {
-    this.homey.app.pruneAccounts(this.getDevices()
-      .filter(device => device !== removed)
-      .map(device => device.getStoreValue('accountId')));
   }
 
 }

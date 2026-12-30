@@ -209,9 +209,9 @@
   ],
   "actions": [
     {
-      "id": "lock",
+      "id": "lock_and_check",
       "title": {
-        "en": "Lock"
+        "en": "Lock and check"
       },
       "hint": {
         "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline."
@@ -219,9 +219,9 @@
       "$filter": "capabilities=ttlock_last_event"
     },
     {
-      "id": "unlock",
+      "id": "unlock_once",
       "title": {
-        "en": "Unlock"
+        "en": "Unlock once"
       },
       "hint": {
         "en": "Unlocks once. If auto-lock is on, the lock locks again by itself. First allow it in the device settings."
@@ -231,13 +231,13 @@
     {
       "id": "unlock_with_pin",
       "title": {
-        "en": "Unlock with a PIN"
+        "en": "Unlock with a PIN asked by phone"
       },
       "titleFormatted": {
         "en": "Unlock with PIN [[pin]]"
       },
       "hint": {
-        "en": "Unlocks once if the PIN matches the Flow PIN created in the app's settings. Use the answer of an Ask a Question card, with a text answer. Do not type the PIN here: anyone who can edit this Flow would see it."
+        "en": "This card does not ask for the PIN itself. In an Advanced Flow, put Homey's \"Send a push notification with reply\" card before it and use the Reply tag here. Do not type the PIN here: the Flow would then open without asking anyone. The PIN is the Flow PIN from the app's settings."
       },
       "args": [
         {
@@ -247,7 +247,7 @@
             "en": "PIN"
           },
           "placeholder": {
-            "en": "Answer"
+            "en": "Reply tag"
           }
         }
       ],

@@ -13,5 +13,8 @@
   },
   "0.4.0": {
     "en": "Shows whether the lock is locked and its signal strength. Locks and gateways can be added together, and adding more later no longer asks for your password. New icons."
+  },
+  "0.5.0": {
+    "en": "Shows Locked or Unlocked as the device status. Your TTLock account stays connected until you disconnect it in the app's settings. The Flow cards Lock and Unlock have new names: add them again to your Flows."
   }
 }

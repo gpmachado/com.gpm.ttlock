@@ -4,14 +4,15 @@
     "intro": "Use the same account as in the TTLock phone app.",
     "username": "Email or phone (+55...)",
     "password": "Password",
-    "privacy": "Your password is used once and is not stored.",
+    "privacy": "Your password is used once and is not stored. Homey stays connected until you disconnect the account in the app's settings.",
     "submit": "Connect",
     "busy": "Connecting...",
     "missing": "Enter your account and password.",
     "checking": "Checking your connected account...",
-    "connected": "Your TTLock account is already connected, and it has devices that are not in Homey yet.",
     "use_connected": "Choose devices",
-    "other_account": "Use another account"
+    "other_account": "Use another account",
+    "connected_new": "Your TTLock account is already connected, and it has devices that are not in Homey yet.",
+    "connected_added": "Your TTLock account is already connected, and all its devices are in Homey."
   },
   "error": {
     "no_key": "First enter your TTLock Client ID and Client Secret in this app's settings in Homey.",
@@ -107,7 +108,8 @@
     "unknown_state": "The lock does not know whether it is locked.",
     "pin_wrong": "Wrong PIN.",
     "pin_blocked": "Blocked for 15 minutes after 5 wrong PINs.",
-    "pin_off": "First create a Flow PIN in the TTLock Monitor app settings."
+    "pin_off": "First create a Flow PIN in the TTLock Monitor app settings.",
+    "no_direct_unlock": "This lock only opens with the keypad or with a card of the TTLock Monitor app."
   },
   "state": {
     "locked": "Locked",
@@ -115,5 +117,13 @@
     "unknown": "Unknown",
     "online": "Online",
     "offline": "Offline"
+  },
+  "accounts": {
+    "title": "Connected accounts",
+    "intro": "Used to add devices without your password. Your password is not stored.",
+    "none": "No account connected yet. Add a device to connect one.",
+    "disconnect": "Disconnect",
+    "confirm": "Disconnect this account? Its devices stop working until you repair them with your password.",
+    "done": "Account disconnected."
   }
 }

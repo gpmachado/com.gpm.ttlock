@@ -16,6 +16,15 @@ module.exports = {
     return true;
   },
 
+  async getAccounts({ homey }) {
+    return homey.app.getAccounts();
+  },
+
+  async disconnectAccount({ homey, params }) {
+    homey.app.disconnectAccount(params.id);
+    return true;
+  },
+
   async getPin({ homey, params }) {
     return { enabled: homey.app.getPinGuard(params.target).enabled };
   },

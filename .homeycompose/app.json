@@ -1,6 +1,6 @@
 {
   "id": "com.gpm.ttlock",
-  "version": "0.4.0",
+  "version": "0.5.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -49,6 +49,14 @@
     "clearPin": {
       "method": "DELETE",
       "path": "/pin/:target"
+    },
+    "getAccounts": {
+      "method": "GET",
+      "path": "/accounts"
+    },
+    "disconnectAccount": {
+      "method": "DELETE",
+      "path": "/accounts/:id"
     }
   }
 }

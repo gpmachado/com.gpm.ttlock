@@ -54,7 +54,7 @@ If you have more than one Homey, choose one first with `homey select`.
 2. Add a new device, choose **TTLock Monitor** and sign in with your **TTLock phone app** account, not the developer account.
 3. Select everything you want to add. Locks and gateways are in the same list, so you can add them in one go.
 
-To add more later, choose **Choose devices**: the app uses the account that is already connected. **Use another account** signs in with a different one.
+To add more later, choose **Choose devices**: the app uses the account that is already connected. **Use another account** signs in with a different one. The account stays connected, also when you delete its devices, until you choose **Disconnect** in the app's settings.
 
 ## 4. Open with a PIN (optional)
 
@@ -71,10 +71,10 @@ Openings from the keypad appear as *remotely through the gateway*, under the TTL
 | Card | Needs permission |
 | --- | --- |
 | And: The lock is locked | No |
-| Then: Lock | No |
+| Then: Lock and check | No |
 | Then: Stop keeping unlocked and lock | No |
-| Then: Unlock with a PIN | No, but it needs the Flow PIN |
-| Then: Unlock | Yes |
+| Then: Unlock with a PIN asked by phone | No, but it needs the Flow PIN |
+| Then: Unlock once | Yes |
 | Then: Unlock and keep unlocked | Yes |
 | Then: Set auto-lock to ... seconds (0 is off) | Yes |
 
@@ -83,10 +83,12 @@ To give permission, tick **I understand the risk: allow Flows to unlock this loc
 ### Ask for a PIN
 
 1. In the app's settings, under **Open with a PIN**, choose **Flow card** and create a PIN. It can differ from the keypad's PIN.
-2. In an Advanced Flow, add Homey's **Ask a Question** card (Homey 12.10.0 or newer) with a text answer.
-3. Connect it to **Unlock with a PIN** and use the answer as the PIN.
+2. In an Advanced Flow, add Homey's card **Send a push notification with reply** (under Mobile) and choose who gets the question.
+3. Connect it to **Unlock with a PIN asked by phone** and put the **Reply** tag in its PIN field.
 
-Do not type the PIN in the card itself: anyone who can edit the Flow would see it. After 5 wrong PINs the card is blocked for 15 minutes. The keypad keeps working, because it counts its own attempts.
+You then get a notification and type the PIN in it. An app cannot open its own screen from a Flow.
+
+Do not type the PIN in the card itself: the Flow would open without asking, and anyone who can edit it would see the PIN. After 5 wrong PINs the card is blocked for 15 minutes. The keypad keeps working, because it counts its own attempts.
 
 *Unlock and keep unlocked* uses TTLock's passage mode, and replaces a passage mode schedule made in the TTLock phone app. Not every lock supports it.
 
