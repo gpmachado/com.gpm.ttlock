@@ -107,7 +107,8 @@
             }
           ]
         }
-      ]
+      ],
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "access_denied",
@@ -148,7 +149,8 @@
             "en": "27/12, 22:10"
           }
         }
-      ]
+      ],
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "lock_alert",
@@ -189,7 +191,8 @@
             "en": "27/12, 22:10"
           }
         }
-      ]
+      ],
+      "$filter": "capabilities=ttlock_last_event"
     }
   ],
   "conditions": [
@@ -200,7 +203,8 @@
       },
       "hint": {
         "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state."
-      }
+      },
+      "$filter": "capabilities=ttlock_last_event"
     }
   ],
   "actions": [
@@ -211,7 +215,8 @@
       },
       "hint": {
         "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline."
-      }
+      },
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "unlock",
@@ -220,7 +225,8 @@
       },
       "hint": {
         "en": "Unlocks once. If auto-lock is on, the lock locks again by itself. First allow it in the device settings."
-      }
+      },
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "unlock_with_pin",
@@ -244,7 +250,8 @@
             "en": "Answer"
           }
         }
-      ]
+      ],
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "keep_unlocked",
@@ -253,7 +260,8 @@
       },
       "hint": {
         "en": "Turns on passage mode for all days and hours, then unlocks. Replaces a passage mode schedule made in the TTLock phone app. First allow it in the device settings."
-      }
+      },
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "stop_keep_unlocked",
@@ -262,7 +270,8 @@
       },
       "hint": {
         "en": "Turns off passage mode, locks, then checks that the lock confirms it."
-      }
+      },
+      "$filter": "capabilities=ttlock_last_event"
     },
     {
       "id": "set_auto_lock",
@@ -287,7 +296,8 @@
           "step": 1,
           "value": 5
         }
-      ]
+      ],
+      "$filter": "capabilities=ttlock_last_event"
     }
   ]
 }

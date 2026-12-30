@@ -1,0 +1,12 @@
+{
+  "type": "number",
+  "title": {
+    "en": "Locks in reach"
+  },
+  "getable": true,
+  "setable": false,
+  "insights": false,
+  "uiComponent": "sensor",
+  "icon": "/assets/state.svg",
+  "decimals": 0
+}

@@ -19,7 +19,6 @@ const { PinGuard, BLOCK_TIME } = require('../lib/PinGuard');
 const { describe: describeRecord, processRecords, LOOKBACK } = require('../lib/records');
 const TTLockApp = require('../app');
 const LockDriver = require('../drivers/lock/driver');
-const LockDevice = require('../drivers/lock/device');
 const locale = require('../locales/en.json');
 
 const LOGIN = { username: 'me@example.com', password: 'hunter2' };
@@ -27,8 +26,8 @@ const LOGIN = { username: 'me@example.com', password: 'hunter2' };
 async function cloud(t) {
   const state = {
     calls: [], token: 'a1', refresh: 'r1', records: [], fail: null, refreshes: 0, opened: [], commands: [], openState: 0,
-    gateways: [{ gatewayId: 3, isOnline: 1 }, { gatewayId: 4, isOnline: 1 }],
-    near: [{ gatewayId: 3 }],
+    gateways: [{ gatewayId: 3, gatewayName: 'Hall', isOnline: 1, lockNum: 1 }, { gatewayId: 4, isOnline: 1 }],
+    near: [{ gatewayId: 3, rssi: -83 }],
     locks: [{ lockId: 7, lockAlias: 'Drawer', electricQuantity: 50, lockData: 'KEY', noKeyPwd: '999111' }],
   };
   const server = http.createServer((req, res) => {
@@ -75,7 +74,9 @@ async function cloud(t) {
         state.commands.push({ name, ...p });
         return reply({ errcode: (state.commandErrors || {})[name] || 0, errmsg: 'no' });
       }
-      if (req.url === '/v3/lock/queryOpenState') return reply({ state: state.openState });
+      if (req.url === '/v3/lock/queryOpenState') {
+        return reply(state.stateError ? { errcode: state.stateError, errmsg: 'no' } : { state: state.openState });
+      }
       if (req.url === '/v3/gateway/list') return page(state.gateways);
       if (req.url === '/v3/gateway/listByLock') return reply({ list: state.near });
       if (req.url === '/v3/lockRecord/list') {
@@ -135,14 +136,14 @@ async function setup(server) {
   app.host = server.host;
 
   const devices = [];
-  const driver = Object.assign(new LockDriver(), { homey, getDevices: () => devices, error: () => {} });
+  const driver = Object.assign(new LockDriver(), { homey, log: () => {}, getDevices: () => devices, error: () => {} });
   await driver.onInit();
   homey.drivers = { getDriver: () => driver };
 
-  const makeDevice = ({ data, store, name }) => {
+  const makeDevice = ({ data, store, name, capabilities }) => {
     const values = {};
     const deviceSettings = { poll_interval: 60, notify_opened: true, notify_problems: true };
-    const device = Object.assign(new LockDevice(), {
+    const device = Object.assign(new (driver.onMapDeviceClass({ getData: () => data }))(), {
       deviceSettings,
       homey,
       driver,
@@ -154,7 +155,16 @@ async function setup(server) {
       getStoreValue: k => store[k],
       setStoreValue: async (k, v) => { store[k] = structuredClone(v); },
       getSetting: k => deviceSettings[k],
-      setCapabilityValue: async (k, v) => { values[k] = v; },
+      // Starts like a lock added before 0.4.0.
+      capabilities: capabilities || ['ttlock_last_event', 'ttlock_last_user', 'ttlock_last_time', 'measure_battery'],
+      getClass: () => device.class || 'lock',
+      setClass: async value => { device.class = value; },
+      hasCapability: k => device.capabilities.includes(k),
+      addCapability: async k => { device.capabilities.push(k); },
+      setCapabilityValue: async (k, v) => {
+        assert.ok(device.hasCapability(k), `missing capability ${k}`);
+        values[k] = v;
+      },
       getAvailable: () => device.available,
       setAvailable: async () => { device.available = true; },
       setUnavailable: async reason => { device.available = false; device.reason = reason; },
@@ -502,7 +512,11 @@ test('only the keypad and permitted Flows can open: no writable capability', () 
   const setting = manifest.drivers[0].settings.find(({ id }) => id === 'allow_flow_open');
   assert.equal(setting.value, false);
   assert.ok(Object.values(manifest.capabilities).every(c => c.setable === false));
-  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery']);
+  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery', 'measure_signal_strength']);
+  for (const card of [...manifest.flow.triggers, ...manifest.flow.conditions, ...manifest.flow.actions]) {
+    const { filter } = card.args.find(({ type }) => type === 'device');
+    assert.match(filter, /driver_id=lock&capabilities=ttlock_last_event/, `${card.id} must not offer a gateway`);
+  }
   const callers = ['app.js', 'api.js', 'drivers/lock/driver.js', 'drivers/lock/device.js', 'widgets/keypad/api.js']
     .flatMap(f => [...read(f).matchAll(/[\w.]+\.unlock\(/g)].map(m => `${f} ${m[0]}`));
   assert.deepEqual(callers, [
@@ -628,6 +642,7 @@ test('wrong Flow PINs block the Flow card but not the keypad', async t => {
 test('locks that share a gateway get one command at a time, also from the keypad', async t => {
   const { server, env, found, device } = await paired(t);
   const second = env.makeDevice({ ...found, data: { id: '8' }, name: 'Door' });
+  await second.onInit();
   await savePin(env);
   second.deviceSettings.allow_flow_open = true;
   server.slow = true;
@@ -647,4 +662,132 @@ test('locks that share a gateway get one command at a time, also from the keypad
     env.listeners.lock({ device }), env.listeners.is_locked({ device: second }),
   ]);
   assert.deepEqual([failed.status, next.status], ['rejected', 'fulfilled']);
+});
+
+const stateReads = server => server.calls.filter(c => c.url === '/v3/lock/queryOpenState').length;
+
+test('shows the state and signal, also on a lock added before 0.4.0', async t => {
+  const { server, device } = await paired(t);
+  await device.poll();
+  assert.equal(device.values.ttlock_state, 'Locked');
+  assert.equal(device.values.measure_signal_strength, -83);
+  await device.poll();
+  assert.equal(stateReads(server), 1, 'not on every poll');
+
+  server.openState = 1;
+  server.records = [record(1)];
+  await device.poll();
+  assert.equal(device.values.ttlock_state, 'Unlocked', 'read again after an event');
+
+  // Locked itself without a record: found by the earlier check.
+  server.openState = 0;
+  assert.ok(device.stateDue - Date.now() <= 2 * 60 * 1000);
+  device.stateDue = 0;
+  await device.poll();
+  assert.equal(device.values.ttlock_state, 'Locked');
+  assert.ok(device.stateDue - Date.now() > 29 * 60 * 1000);
+});
+
+test('a lock left open is checked less and less often', async t => {
+  const { server, device } = await paired(t);
+  server.openState = 1;
+  const waits = [];
+  for (let i = 0; i < 6; i++) {
+    device.stateDue = 0;
+    await device.poll();
+    waits.push(Math.round((device.stateDue - Date.now()) / 60000));
+  }
+  assert.deepEqual(waits, [2, 4, 8, 16, 30, 30]);
+});
+
+test('a state that cannot be read is unknown, never the old one', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.stateError = -3003;
+  server.records = [record(1)];
+  await device.poll();
+  assert.equal(device.values.ttlock_state, 'Unknown');
+  assert.equal(device.available, true);
+  assert.equal(env.triggers.length, 1, 'events still work');
+  const reads = stateReads(server);
+  await device.poll();
+  assert.equal(stateReads(server), reads, 'no retry on every poll');
+
+  delete server.stateError;
+  await env.listeners.lock({ device });
+  assert.equal(device.values.ttlock_state, 'Locked', 'Flow commands update it too');
+});
+
+test('locks and gateways are added in one go, and later without a password', async t => {
+  const server = await cloud(t);
+  const env = await setup(server);
+  const start = async () => {
+    const { handlers, setHandler } = env.session();
+    await env.driver.onPair({ setHandler });
+    return handlers;
+  };
+  const first = await start();
+  assert.equal(await first.find_connected(), 0, 'no account yet: sign in');
+  await first.login(LOGIN);
+  const list = await first.list_devices();
+  assert.deepEqual(list.map(({ name, data }) => [name, data.id]),
+    [['Drawer', '7'], ['Hall', 'gateway-3'], ['TTLock gateway', 'gateway-4']]);
+  assert.ok(list.every(({ store }) => store.accountId === '5'));
+  const [lock, gateway] = list.slice(0, 2).map(found => env.makeDevice(found));
+  await lock.onInit();
+  await gateway.onInit();
+
+  // One gateway call serves both devices.
+  const gatewayCalls = () => server.calls.filter(c => c.url === '/v3/gateway/list').length;
+  const before = gatewayCalls();
+  await lock.poll();
+  await gateway.check();
+  assert.equal(gatewayCalls(), before + 1);
+  assert.equal(gateway.class, 'other');
+  assert.deepEqual(gateway.values, { ttlock_connection: 'Online', ttlock_lock_count: 1 });
+
+  // The keypad must not offer the gateway as a lock.
+  assert.deepEqual(env.app.getLocks(), [{ id: '7', name: 'Drawer' }]);
+
+  server.locks.push({ lockId: 8, lockAlias: 'Door', electricQuantity: 90 });
+  const logins = () => server.calls.filter(c => c.url === '/oauth2/token').length;
+  const signedIn = logins();
+  const second = await start();
+  assert.equal(await second.find_connected(), 2);
+  await second.use_connected();
+  assert.deepEqual((await second.list_devices()).map(({ data, store }) => [data.id, store.accountId]),
+    [['8', '5'], ['gateway-4', '5']]);
+  assert.equal(logins(), signedIn, 'no new sign-in');
+
+  // Access revoked: ask for the password again, without breaking the pairing.
+  server.token = 'revoked';
+  server.refresh = 'revoked';
+  assert.equal(await second.find_connected(), 0);
+  await second.login(LOGIN);
+  assert.equal((await second.list_devices()).length, 4);
+});
+
+test('a gateway shows when it is offline or removed, and works without a lock', async t => {
+  const server = await cloud(t);
+  const env = await setup(server);
+  const { handlers, setHandler } = env.session();
+  await env.driver.onPair({ setHandler });
+  await handlers.login(LOGIN);
+  const gateway = env.makeDevice((await handlers.list_devices())[1]);
+  await gateway.onInit();
+  await gateway.check();
+  assert.equal(gateway.values.ttlock_connection, 'Online');
+
+  server.gateways[0].isOnline = 0;
+  await gateway.check();
+  assert.equal(gateway.values.ttlock_connection, 'Online', 'not read again so soon');
+  gateway.shownAt = 0;
+  await gateway.check();
+  assert.equal(gateway.values.ttlock_connection, 'Offline');
+
+  server.gateways = [];
+  gateway.shownAt = 0;
+  await gateway.check();
+  assert.equal(gateway.available, false);
+  assert.equal(gateway.reason, locale.error.gateway_gone);
 });

@@ -16,6 +16,11 @@ const RECORD_DELAY = 10 * 1000;
 // Time for the bolt to move before asking the lock for its state.
 const CONFIRM_DELAY = 3 * 1000;
 const CONFIRM_ATTEMPTS = 2;
+const STATE_INTERVAL = 30 * MINUTE;
+// While unlocked, the state is read again sooner: not every lock reports that it locked itself.
+const UNLOCKED_INTERVAL = 2 * MINUTE;
+// Added in 0.4.0, also to locks that are already in Homey.
+const NEW_CAPABILITIES = ['ttlock_state', 'measure_signal_strength'];
 const LIMIT_PAUSE = 60 * MINUTE;
 // After an outage, old events are still notified but no longer start Flows.
 const FLOW_MAX_AGE = 60 * MINUTE;
@@ -23,6 +28,9 @@ const FLOW_MAX_AGE = 60 * MINUTE;
 class LockDevice extends Homey.Device {
 
   async onInit() {
+    for (const id of NEW_CAPABILITIES) {
+      if (!this.hasCapability(id)) await this.addCapability(id);
+    }
     this.restart();
   }
 
@@ -49,6 +57,7 @@ class LockDevice extends Homey.Device {
     this.batteryAt = 0;
     this.gatewayAt = 0;
     this.gatewayMisses = 0;
+    this._expectStateChange();
     this.failures = 0;
     this._schedule(0);
   }
@@ -70,6 +79,8 @@ class LockDevice extends Homey.Device {
       await this._reportBack();
     } catch (err) {
       this.error(err);
+      // The lock may be used meanwhile: read its state first when it is back.
+      this._expectStateChange();
       this.homey.app.debug(`Poll failed: ${err.message}`);
       if (err.kind === 'limit') delay = LIMIT_PAUSE;
       const reason = this.homey.app.errorMessage(err);
@@ -115,6 +126,44 @@ class LockDevice extends Homey.Device {
 
     // Last, so that records are still read while the gateway is offline.
     await this._checkGateway(client, lockId, now);
+
+    if (events.length) this._expectStateChange();
+    if (now >= this.stateDue) {
+      await this._readState(client, lockId).catch(err => {
+        // Not every lock can tell its state: that must not make the device unavailable.
+        if (['session', 'client', 'limit'].includes(err.kind)) throw err;
+      });
+    }
+  }
+
+  /** Makes the next poll read the state. */
+  _expectStateChange() {
+    this.stateDue = 0;
+    this.unlockedInterval = UNLOCKED_INTERVAL;
+  }
+
+  /**
+   * Reads the state from the lock and shows it. Shows "Unknown" rather than an old state.
+   * @param {TTLockClient} client
+   * @param {number} lockId
+   * @returns {Promise<boolean|null>} see TTLockClient.isLocked()
+   */
+  async _readState(client, lockId) {
+    let locked = null;
+    try {
+      locked = await client.isLocked(lockId);
+      return locked;
+    } finally {
+      let wait = STATE_INTERVAL;
+      if (locked === false) {
+        wait = Math.min(this.unlockedInterval, STATE_INTERVAL);
+        this.unlockedInterval *= 2;
+      }
+      this.stateDue = Date.now() + wait;
+      const state = { true: 'locked', false: 'unlocked' }[locked] || 'unknown';
+      this.homey.app.debug(`State: ${state}`);
+      await this.setCapabilityValue('ttlock_state', this.homey.__(`state.${state}`));
+    }
   }
 
   async _checkGateway(client, lockId, now) {
@@ -132,11 +181,15 @@ class LockDevice extends Homey.Device {
   /** null when it cannot be known: a shared lock, or a Wi-Fi lock without a gateway. */
   async _isGatewayOnline(client, lockId) {
     try {
-      const near = await client.getLockGatewayIds(lockId);
+      const inReach = await client.getLockGateways(lockId);
+      const signals = inReach.map(({ signal }) => signal).filter(signal => signal !== null);
+      await this.setCapabilityValue('measure_signal_strength', signals.length ? Math.max(...signals) : null);
+      const near = inReach.map(({ id }) => id);
       // Remembered, in case TTLock stops listing a gateway that went offline.
       if (near.length) await this.setStoreValue('gatewayIds', near);
       const ids = near.length ? near : this.getStoreValue('gatewayIds') || [];
-      const gateways = (await client.getGateways()).filter(({ id }) => ids.includes(id));
+      const gateways = (await this.homey.app.refreshGateways(this.getStoreValue('accountId')))
+        .filter(({ id }) => ids.includes(id));
       return gateways.length ? gateways.some(({ online }) => online) : null;
     } catch (err) {
       if (err.kind !== 'api') throw err;
@@ -213,7 +266,7 @@ class LockDevice extends Homey.Device {
     let locked = null;
     for (let i = 0; i < CONFIRM_ATTEMPTS && !locked; i++) {
       await new Promise(resolve => { this.homey.setTimeout(resolve, CONFIRM_DELAY); });
-      locked = await client.isLocked(lockId);
+      locked = await this._readState(client, lockId);
     }
     if (locked === false) throw new Error(this.homey.__('flow.still_open'));
     if (locked === null) throw new Error(this.homey.__('flow.not_confirmed'));
@@ -285,7 +338,7 @@ class LockDevice extends Homey.Device {
 
   /** @returns {Promise<boolean>} rejects when the lock does not know its state */
   async flowIsLocked() {
-    const locked = await this._command('read state', (client, id) => client.isLocked(id));
+    const locked = await this._command('read state', (client, id) => this._readState(client, id));
     if (locked === null) throw new Error(this.homey.__('flow.unknown_state'));
     return locked;
   }
@@ -293,6 +346,7 @@ class LockDevice extends Homey.Device {
   /** Called after the PIN check or the Flow permission check, never directly. */
   async unlock() {
     await this._client().unlock(Number(this.getData().id));
+    this._expectStateChange();
     // The opening shows up as a record, which updates the device and the timeline.
     this._schedule(RECORD_DELAY);
   }

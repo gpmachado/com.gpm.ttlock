@@ -7,7 +7,11 @@
     "privacy": "Your password is used once and is not stored.",
     "submit": "Connect",
     "busy": "Connecting...",
-    "missing": "Enter your account and password."
+    "missing": "Enter your account and password.",
+    "checking": "Checking your connected account...",
+    "connected": "Your TTLock account is already connected, and it has devices that are not in Homey yet.",
+    "use_connected": "Choose devices",
+    "other_account": "Use another account"
   },
   "error": {
     "no_key": "First enter your TTLock Client ID and Client Secret in this app's settings in Homey.",
@@ -17,11 +21,12 @@
     "network": "Could not reach the TTLock cloud.",
     "limit": "The TTLock API call limit was reached. Trying again later.",
     "gone": "This TTLock account no longer has access to the lock.",
-    "wrong_account": "This lock is not in that TTLock account.",
+    "wrong_account": "This device is not in that TTLock account.",
     "api": "TTLock returned an error",
     "gateway": "The TTLock gateway is offline. Check its power and Wi-Fi.",
     "busy": "The gateway or the lock is busy. Try again in a moment.",
-    "remote_off": "Turn on Remote Unlock for this lock in the TTLock phone app."
+    "remote_off": "Turn on Remote Unlock for this lock in the TTLock phone app.",
+    "gateway_gone": "This gateway is no longer in the TTLock account."
   },
   "event": {
     "opened": "Opened: __method__",
@@ -103,5 +108,12 @@
     "pin_wrong": "Wrong PIN.",
     "pin_blocked": "Blocked for 15 minutes after 5 wrong PINs.",
     "pin_off": "First create a Flow PIN in the TTLock Monitor app settings."
+  },
+  "state": {
+    "locked": "Locked",
+    "unlocked": "Unlocked",
+    "unknown": "Unknown",
+    "online": "Online",
+    "offline": "Offline"
   }
 }

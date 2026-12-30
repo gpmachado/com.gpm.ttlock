@@ -64,7 +64,7 @@ class TTLockApp extends Homey.App {
   }
 
   getLocks() {
-    return this.homey.drivers.getDriver('lock').getDevices()
+    return this.homey.drivers.getDriver('lock').getLockDevices()
       .map(device => ({ id: device.getData().id, name: device.getName() }));
   }
 
@@ -106,7 +106,7 @@ class TTLockApp extends Homey.App {
 
   /** The only way to open a lock from the keypad. Returns { ok, message, blockedUntil } for the keypad. */
   async unlock({ lockId, pin }) {
-    const device = this.homey.drivers.getDriver('lock').getDevices()
+    const device = this.homey.drivers.getDriver('lock').getLockDevices()
       .find(candidate => candidate.getData().id === lockId);
     const fail = message => ({ ok: false, message, blockedUntil: this.pin.blockedUntil });
     if (!device) return fail(this.homey.__('keypad.no_lock'));
@@ -140,6 +140,23 @@ class TTLockApp extends Homey.App {
     this._store(id, client.account);
     this.clients.set(id, client);
     return id;
+  }
+
+  /**
+   * Reads the gateways of an account and passes the result on to its gateway devices,
+   * so that locks and gateways share one API call.
+   * @param {string} accountId
+   * @returns {Promise<Array>} see TTLockClient.getGateways()
+   */
+  async refreshGateways(accountId) {
+    const client = this.getClient(accountId);
+    if (!client) throw new TTLockError('session', 'No stored account');
+    const gateways = await client.getGateways();
+    for (const device of this.homey.drivers.getDriver('lock').getGatewayDevices()) {
+      if (device.getStoreValue('accountId') !== accountId) continue;
+      await device.show(gateways).catch(err => this.debug(`Gateway not updated: ${err.message}`));
+    }
+    return gateways;
   }
 
   getClient(id) {

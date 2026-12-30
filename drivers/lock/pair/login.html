@@ -6,10 +6,31 @@
     var button = document.getElementById('ttlock-submit');
     var fields = ['username', 'password'];
 
+    function show(id) {
+      ['ttlock-checking', 'ttlock-no-key', 'ttlock-connected', 'ttlock-form'].forEach(function (name) {
+        document.getElementById(name).hidden = name !== id;
+      });
+    }
+
     Homey.emit('has_key').then(function (hasKey) {
-      if (hasKey) return;
-      form.hidden = true;
-      document.getElementById('ttlock-no-key').hidden = false;
+      if (!hasKey) return show('ttlock-no-key');
+      return Homey.emit('find_connected').then(function (count) {
+        show(count ? 'ttlock-connected' : 'ttlock-form');
+      });
+    }).catch(function () {
+      show('ttlock-form');
+    });
+
+    document.getElementById('ttlock-use-connected').addEventListener('click', function () {
+      Homey.emit('use_connected').then(function () {
+        Homey.showView('list_devices');
+      }).catch(function (err) {
+        Homey.alert(err.message || String(err), 'error');
+      });
+    });
+
+    document.getElementById('ttlock-other-account').addEventListener('click', function () {
+      show('ttlock-form');
     });
 
     form.addEventListener('submit', function (event) {
@@ -38,9 +59,18 @@
   })();
 </script>
 
+<p id="ttlock-checking" data-i18n="login.checking"></p>
+
 <p id="ttlock-no-key" data-i18n="error.no_key" hidden></p>
 
-<form id="ttlock-form" class="homey-form">
+<div id="ttlock-connected" hidden>
+  <p data-i18n="login.connected"></p>
+  <button id="ttlock-use-connected" class="homey-button-primary-full" type="button" data-i18n="login.use_connected"></button>
+  <br>
+  <button id="ttlock-other-account" class="homey-button-secondary-full" type="button" data-i18n="login.other_account"></button>
+</div>
+
+<form id="ttlock-form" class="homey-form" hidden>
   <p data-i18n="login.intro"></p>
   <div class="homey-form-group">
     <label class="homey-form-label" for="ttlock-username" data-i18n="login.username"></label>

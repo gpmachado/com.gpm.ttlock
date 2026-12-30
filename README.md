@@ -8,13 +8,14 @@ This is a community app. It is not made or endorsed by TTLock, and it is not in 
 
 ## What it does
 
-- Shows the last event, who caused it, when, and the battery level.
+- Shows whether the lock is locked, the last event, who caused it, when, the battery level and the signal.
+- Never shows an unlock button: opening always needs a PIN or your permission.
 - Starts Flows when the lock is opened, when access is denied, or when the lock raises an alert.
 - Writes these events to the Homey Timeline, and also when the lock or its gateway goes offline.
 - Opens the lock from the **Lock keypad** widget, only with a PIN and only if you create one.
 - Locks from a Flow, and checks that the lock confirms it.
 - Unlocks or keeps the lock unlocked from a Flow, only if you allow it in the device settings, or with a PIN.
-- Checks in a Flow whether the lock is locked. The device itself does not show a live locked state.
+- Checks in a Flow whether the lock is locked.
 
 ## What you need
 
@@ -51,7 +52,9 @@ If you have more than one Homey, choose one first with `homey select`.
 
 1. In Homey, open the settings of the **TTLock Monitor** app, paste the Client ID and Client Secret and choose **Check and save**.
 2. Add a new device, choose **TTLock Monitor** and sign in with your **TTLock phone app** account, not the developer account.
-3. Select your lock.
+3. Select everything you want to add. Locks and gateways are in the same list, so you can add them in one go.
+
+To add more later, choose **Choose devices**: the app uses the account that is already connected. **Use another account** signs in with a different one.
 
 ## 4. Open with a PIN (optional)
 
@@ -92,7 +95,10 @@ If a Flow cannot confirm that the door is locked, it gets an error and a notific
 ## Good to know
 
 - **Delay:** the app checks for events every 2 minutes, and TTLock itself can take a while to publish them. Expect a few minutes, not an instant alert.
-- **API limit:** the free key allows 30,000 calls per month. One lock checked every 2 minutes uses about 26,000. With more locks, set a longer interval in each device's settings.
+- **State:** it is read after each event or command, and every 30 minutes. While the lock is unlocked it is read again sooner. Between two readings it can be out of date, so use the Flow condition when it matters. It shows *Unknown* when the lock does not answer.
+- **Gateway:** adding it is optional and only shows whether it is online. The lock already reports a gateway that is offline. Homey also lists the lock's settings for the gateway; they do nothing there.
+- **Signal:** closer to 0 is better. If it is weak and commands fail, move the gateway closer to the lock.
+- **API limit:** the free key allows 30,000 calls per month. One lock checked every 2 minutes uses about 28,000. With more locks, set a longer interval in each device's settings.
 - **Tested with:** one cabinet lock and a G2 gateway. Other TTLock locks use the same cloud API, but have only been simulated. Reports are welcome.
 
 ## Privacy and security

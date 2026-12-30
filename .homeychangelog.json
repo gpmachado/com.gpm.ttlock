@@ -10,5 +10,8 @@
   },
   "0.3.1": {
     "en": "Commands for several locks on the same gateway are now sent one at a time."
+  },
+  "0.4.0": {
+    "en": "Shows whether the lock is locked and its signal strength. Locks and gateways can be added together, and adding more later no longer asks for your password. New icons."
   }
 }

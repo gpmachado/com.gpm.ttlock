@@ -1,9 +1,9 @@
 {
-  "name": { "en": "TTLock lock" },
+  "name": { "en": "TTLock lock or gateway" },
   "class": "lock",
   "platforms": ["local"],
   "connectivity": ["cloud"],
-  "capabilities": ["ttlock_last_event", "ttlock_last_user", "ttlock_last_time", "measure_battery"],
+  "capabilities": ["ttlock_state", "ttlock_last_event", "ttlock_last_user", "ttlock_last_time", "measure_battery", "measure_signal_strength"],
   "energy": { "batteries": ["OTHER"] },
   "images": {
     "small": "{{driverAssetsPath}}/images/small.png",

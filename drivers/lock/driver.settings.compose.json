@@ -6,7 +6,7 @@
       "en": "Check for new events every"
     },
     "hint": {
-      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 26,000. With more locks, use a longer interval."
+      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval."
     },
     "value": 120,
     "min": 120,
