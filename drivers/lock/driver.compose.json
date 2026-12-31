@@ -3,8 +3,7 @@
   "class": "lock",
   "platforms": ["local"],
   "connectivity": ["cloud"],
-  "capabilities": ["locked", "ttlock_state", "ttlock_last_event", "ttlock_last_user", "ttlock_last_time", "measure_battery", "measure_signal_strength"],
-  "capabilitiesOptions": { "locked": { "setable": false } },
+  "capabilities": ["ttlock_state", "ttlock_last_event", "ttlock_last_user", "ttlock_last_time", "measure_battery", "measure_signal_strength"],
   "energy": { "batteries": ["OTHER"] },
   "images": {
     "small": "{{driverAssetsPath}}/images/small.png",

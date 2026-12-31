@@ -29,5 +29,5 @@ function read() {
 }
 
 const shown = new Set();
-console.log('Debug do TTLock Monitor. Ctrl+C para sair; o app continua rodando no Homey.\n');
+console.log('Debug do TTLock Guard. Ctrl+C para sair; o app continua rodando no Homey.\n');
 read();

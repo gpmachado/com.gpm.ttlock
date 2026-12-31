@@ -62,7 +62,8 @@
     "missing": "Fill in both the Client ID and the Client Secret.",
     "done": "TTLock accepted the key and it was saved. You can now add your lock.",
     "note": "The key is stored on your Homey. The free version allows 30,000 API calls per month.",
-    "portal": "Open euopen.ttlock.com"
+    "portal": "Open euopen.ttlock.com",
+    "usage": "API calls by this app this month:"
   },
   "keypad": {
     "enter": "Enter PIN",
@@ -70,7 +71,7 @@
     "opened": "Opened",
     "wrong": "Wrong PIN",
     "blocked": "Blocked after 5 wrong PINs",
-    "off": "Create a PIN in the TTLock Monitor app settings to open from here",
+    "off": "Create a PIN in the TTLock Guard app settings to open from here",
     "no_lock": "Choose a lock in the widget settings",
     "failed": "No answer from Homey",
     "open": "Open",
@@ -102,14 +103,13 @@
     "cleared_flow": "PIN removed. The Unlock with a PIN card no longer works."
   },
   "flow": {
-    "not_allowed": "First read and tick \"I understand the risk: allow Flows to unlock this lock\" in the device settings.",
+    "not_allowed": "First read and tick \"I understand the risk: allow unlocking without a PIN\" in the device settings.",
     "still_open": "The lock reports that it is still unlocked.",
     "not_confirmed": "The command was sent, but the lock did not confirm that it is locked.",
     "unknown_state": "The lock does not know whether it is locked.",
     "pin_wrong": "Wrong PIN.",
     "pin_blocked": "Blocked for 15 minutes after 5 wrong PINs.",
-    "pin_off": "First create a Flow PIN in the TTLock Monitor app settings.",
-    "no_direct_unlock": "This lock only opens with the keypad or with a card of the TTLock Monitor app."
+    "pin_off": "First create a Flow PIN in the TTLock Guard app settings."
   },
   "state": {
     "locked": "Locked",
@@ -125,5 +125,16 @@
     "disconnect": "Disconnect",
     "confirm": "Disconnect this account? Its devices stop working until you repair them with your password.",
     "done": "Account disconnected."
+  },
+  "webhook": {
+    "title": "Faster updates (optional)",
+    "intro": "TTLock can tell Homey about an event right away. Paste this address in the callback URL field of your application on euopen.ttlock.com/manager. It replaces an address that is already there.",
+    "off": "Not set up in this copy of the app. See Faster updates in the README.",
+    "failed": "Homey's cloud could not be reached. The app keeps trying; until then it checks at the normal interval.",
+    "never": "Nothing received since the app started.",
+    "last": "Last received:",
+    "copy": "Copy address",
+    "copied": "Copied",
+    "copyFailed": "Could not copy. Select the text above."
   }
 }

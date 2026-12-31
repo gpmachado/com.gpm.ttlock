@@ -29,6 +29,8 @@ class LockDriver extends Homey.Driver {
     });
     this.deniedTrigger = this.homey.flow.getDeviceTriggerCard('access_denied');
     this.alertTrigger = this.homey.flow.getDeviceTriggerCard('lock_alert');
+    this.lockedTrigger = this.homey.flow.getDeviceTriggerCard('became_locked');
+    this.unlockedTrigger = this.homey.flow.getDeviceTriggerCard('became_unlocked');
 
     const onAction = (id, run) => this.homey.flow.getActionCard(id).registerRunListener(run);
     onAction('lock_and_check', ({ device }) => device.flowLock());

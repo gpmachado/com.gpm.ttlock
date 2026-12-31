@@ -3,8 +3,14 @@
 const Homey = require('homey');
 const { TTLockClient, TTLockError } = require('./lib/TTLockClient');
 const { PinGuard } = require('./lib/PinGuard');
+const { readLockId } = require('./lib/webhook');
 
 const LOG_SIZE = 300;
+// Homey's cloud can be out of reach when the app starts.
+const WEBHOOK_RETRY = 60 * 1000;
+const WEBHOOK_RETRY_MAX = 30 * 60 * 1000;
+// The call counter is not written to the settings on every call.
+const CALLS_SAVE_EVERY = 10;
 // Failures that need their own explanation when controlling a lock.
 const COMMAND_ERRORS = { '-2012': 'gateway', '-3002': 'gateway', '-3003': 'busy', '-3037': 'busy', '-4043': 'remote_off' };
 
@@ -14,12 +20,84 @@ class TTLockApp extends Homey.App {
     this.clients = new Map();
     this.logLines = [];
     this.calls = 0;
+    this.usage = this.homey.settings.get('usage') || { month: '', count: 0 };
     this.pin = new PinGuard(this.homey.settings);
     this.flowPin = new PinGuard(this.homey.settings, Date.now, 'flowPin');
     this.homey.dashboards.getWidget('keypad').registerSettingAutocompleteListener('lock', async query => {
       return this.getLocks().filter(({ name }) => name.toLowerCase().includes(query.toLowerCase()));
     });
     this.debug(`App started, version ${this.homey.manifest.version}`);
+    // Not awaited: the app must also start while Homey's cloud is out of reach.
+    this.webhook = { url: '', receivedAt: 0, failed: false };
+    this._connectWebhook(WEBHOOK_RETRY);
+  }
+
+  async onUninit() {
+    this.homey.clearTimeout(this.webhookTimer);
+    this.homey.settings.set('usage', this.usage);
+  }
+
+  /**
+   * Starts the webhook, and keeps trying less and less often until it works.
+   * @param {number} wait time until the next attempt, in ms
+   */
+  async _connectWebhook(wait) {
+    try {
+      await this._startWebhook();
+      this.webhook.failed = false;
+    } catch (err) {
+      this.webhook.failed = true;
+      this.debug(`Webhook FAILED: ${err.message}`);
+      this.webhookTimer = this.homey.setTimeout(
+        () => this._connectWebhook(Math.min(wait * 2, WEBHOOK_RETRY_MAX)), wait);
+    }
+  }
+
+  /** Receives TTLock's callbacks through Homey's cloud, if env.json has a webhook. */
+  async _startWebhook() {
+    const { WEBHOOK_ID: id, WEBHOOK_SECRET: secret } = Homey.env || {};
+    if (!id || !secret) {
+      this.debug('Webhook not set up');
+      return;
+    }
+    // First, so that a failure here does not leave a second webhook after the next attempt.
+    const homeyId = await this.homey.cloud.getHomeyId();
+    const webhook = await this.homey.cloud.createWebhook(id, secret, {});
+    webhook.on('message', message => {
+      try {
+        this.onWebhook(message);
+      } catch (err) {
+        // For example when the driver has not started yet.
+        this.debug(`Webhook ignored: ${err.message}`);
+      }
+    });
+    this.webhook.url = `https://webhooks.athom.com/webhook/${encodeURIComponent(id)}?homey=${encodeURIComponent(homeyId)}`;
+    this.debug('Webhook ready');
+  }
+
+  /**
+   * Only makes the lock check TTLock now. Never logs or uses the rest of the content.
+   * @param {{ body: (string|object) }} message
+   */
+  onWebhook({ body }) {
+    this.webhook.receivedAt = Date.now();
+    const lockId = readLockId(body);
+    if (!lockId) {
+      this.debug(`Webhook not understood (${typeof body})`);
+      return;
+    }
+    const device = this.homey.drivers.getDriver('lock').getLockDevices()
+      .find(candidate => candidate.getData().id === lockId);
+    this.debug(`Webhook received${device ? '' : ' for a lock that is not in Homey'}`);
+    if (device) device.checkNow();
+  }
+
+  /**
+   * For the settings page. No url when it is not set up, or when `failed`: out of reach for now.
+   * @returns {{ url: string, receivedAt: number, failed: boolean }}
+   */
+  getWebhook() {
+    return this.webhook;
   }
 
   /** Keeps recent lines for "npm run debug". Never pass secrets or user names. */
@@ -31,8 +109,22 @@ class TTLockApp extends Homey.App {
 
   _onCall(path, ms, err) {
     this.calls++;
+    this._countCall();
     const result = err ? `FAILED ${err.kind} ${err.code || ''} ${err.message}` : 'ok';
     this.debug(`TTLock ${path} ${result} (${ms} ms, ${this.calls} calls since start)`);
+  }
+
+  /** Counts every call of this app per calendar month (UTC), for the API limit. */
+  _countCall() {
+    const { month, count } = this.getUsage();
+    this.usage = { month, count: count + 1 };
+    if (this.usage.count % CALLS_SAVE_EVERY === 0) this.homey.settings.set('usage', this.usage);
+  }
+
+  /** @returns {{ month: string, count: number }} calls so far this month, for example in "2026-12" */
+  getUsage() {
+    const month = new Date().toISOString().slice(0, 7);
+    return { month, count: this.usage.month === month ? this.usage.count : 0 };
   }
 
   /** The user's own TTLock developer key, entered on the settings page. */
@@ -172,7 +264,6 @@ class TTLockApp extends Homey.App {
     return this.clients.get(id);
   }
 
-  /** Forgets accounts that no lock uses any more. */
   /** @returns {Array<{ id: string, name: string }>} the connected TTLock accounts, without tokens */
   getAccounts() {
     return Object.entries(this.homey.settings.get('accounts') || {})

@@ -193,6 +193,26 @@
         }
       ],
       "$filter": "capabilities=ttlock_last_event"
+    },
+    {
+      "id": "became_locked",
+      "title": {
+        "en": "The lock became locked"
+      },
+      "hint": {
+        "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it."
+      },
+      "$filter": "capabilities=ttlock_last_event"
+    },
+    {
+      "id": "became_unlocked",
+      "title": {
+        "en": "The lock became unlocked"
+      },
+      "hint": {
+        "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it: use \"The lock was opened\" for every opening."
+      },
+      "$filter": "capabilities=ttlock_last_event"
     }
   ],
   "conditions": [

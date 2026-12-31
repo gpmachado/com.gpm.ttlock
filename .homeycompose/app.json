@@ -1,16 +1,16 @@
 {
   "id": "com.gpm.ttlock",
-  "version": "0.5.0",
+  "version": "0.6.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
     "local"
   ],
   "name": {
-    "en": "TTLock Monitor"
+    "en": "TTLock Guard"
   },
   "description": {
-    "en": "See who opened your TTLock lock, and when"
+    "en": "See who opened your lock, and open it safely with a PIN"
   },
   "category": [
     "security"
@@ -57,6 +57,14 @@
     "disconnectAccount": {
       "method": "DELETE",
       "path": "/accounts/:id"
+    },
+    "getWebhook": {
+      "method": "GET",
+      "path": "/webhook"
+    },
+    "getUsage": {
+      "method": "GET",
+      "path": "/usage"
     }
   }
 }

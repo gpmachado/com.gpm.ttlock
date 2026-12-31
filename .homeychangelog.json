@@ -16,5 +16,8 @@
   },
   "0.5.0": {
     "en": "Shows Locked or Unlocked as the device status. Your TTLock account stays connected until you disconnect it in the app's settings. The Flow cards Lock and Unlock have new names: add them again to your Flows."
+  },
+  "0.6.0": {
+    "en": "New name: TTLock Guard. The lock button is now hidden: turn it on in the device settings. Homey's own Locked and Unlocked cards disappear with it, so use the new cards The lock became locked and The lock became unlocked. Optional faster updates from TTLock, alerts when the lock fails to lock or unlock, and a counter of API calls."
   }
 }

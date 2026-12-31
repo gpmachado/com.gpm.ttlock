@@ -25,6 +25,14 @@ module.exports = {
     return true;
   },
 
+  async getWebhook({ homey }) {
+    return homey.app.getWebhook();
+  },
+
+  async getUsage({ homey }) {
+    return homey.app.getUsage();
+  },
+
   async getPin({ homey, params }) {
     return { enabled: homey.app.getPinGuard(params.target).enabled };
   },

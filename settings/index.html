@@ -30,10 +30,19 @@
     <button id="submit" class="homey-button-primary-full" type="submit" data-i18n="settings.submit"></button>
   </form>
   <p data-i18n="settings.note"></p>
+  <p id="usage"></p>
 
   <h2 class="homey-title" data-i18n="accounts.title"></h2>
   <p data-i18n="accounts.intro"></p>
   <div id="accounts"></div>
+
+  <h2 class="homey-title" data-i18n="webhook.title"></h2>
+  <div id="webhook" hidden>
+    <p data-i18n="webhook.intro"></p>
+    <textarea class="homey-form-textarea" id="webhookUrl" rows="4" readonly style="word-break: break-all; -webkit-user-select: text; user-select: text;"></textarea>
+    <button class="homey-button-secondary-shadow-full" id="copyWebhook" type="button" data-i18n="webhook.copy"></button>
+  </div>
+  <p id="webhookState"></p>
 
   <h2 class="homey-title" data-i18n="pin.title"></h2>
   <p data-i18n="pin.intro"></p>
@@ -122,6 +131,36 @@
         });
       }
 
+      function loadUsage() {
+        Homey.api('GET', '/usage', null, function (err, usage) {
+          if (err) return Homey.alert(err.message || String(err));
+          document.getElementById('usage').textContent = Homey.__('settings.usage') + ' ' + usage.count.toLocaleString();
+        });
+      }
+
+      function loadWebhook() {
+        Homey.api('GET', '/webhook', null, function (err, webhook) {
+          if (err) return Homey.alert(err.message || String(err));
+          var state = Homey.__(webhook.url ? 'webhook.never' : webhook.failed ? 'webhook.failed' : 'webhook.off');
+          if (webhook.receivedAt) state = Homey.__('webhook.last') + ' ' + new Date(webhook.receivedAt).toLocaleString();
+          document.getElementById('webhook').hidden = !webhook.url;
+          document.getElementById('webhookUrl').value = webhook.url;
+          document.getElementById('webhookState').textContent = state;
+        });
+      }
+
+      document.getElementById('copyWebhook').addEventListener('click', function (event) {
+        var button = event.currentTarget;
+        var field = document.getElementById('webhookUrl');
+        field.focus();
+        field.setSelectionRange(0, field.value.length);
+        // The settings page runs in a frame, where navigator.clipboard is often blocked.
+        var copied = false;
+        try { copied = document.execCommand('copy'); } catch (err) { copied = false; }
+        button.textContent = Homey.__(copied ? 'webhook.copied' : 'webhook.copyFailed');
+        setTimeout(function () { button.textContent = Homey.__('webhook.copy'); }, 3000);
+      });
+
       function disconnect(id) {
         Homey.confirm(Homey.__('accounts.confirm'), null, function (err, yes) {
           if (err || !yes) return;
@@ -182,6 +221,8 @@
 
       load();
       loadAccounts();
+      loadUsage();
+      loadWebhook();
       loadPin();
       Homey.ready();
     }

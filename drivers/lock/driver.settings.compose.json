@@ -6,7 +6,7 @@
       "en": "Check for new events every"
     },
     "hint": {
-      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval."
+      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval. While faster updates (a webhook) work, the app checks every 15 minutes at most."
     },
     "value": 120,
     "min": 120,
@@ -43,10 +43,21 @@
     "id": "allow_flow_open",
     "type": "checkbox",
     "label": {
-      "en": "I understand the risk: allow Flows to unlock this lock"
+      "en": "I understand the risk: allow unlocking without a PIN"
     },
     "hint": {
-      "en": "Anyone who can start or edit Flows on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+      "en": "Allows Flows, and the lock button if you show it, to unlock. Anyone who can use them on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+    },
+    "value": false
+  },
+  {
+    "id": "show_lock_button",
+    "type": "checkbox",
+    "label": {
+      "en": "Show the lock button"
+    },
+    "hint": {
+      "en": "Adds Homey's large lock button to the device. It always locks. It only unlocks if you also allow unlocking without a PIN, and then a single tap opens the door. When off, the button is removed and the state is still shown as text. Flows that use Homey's own cards for this button stop working when it is removed."
     },
     "value": false
   }

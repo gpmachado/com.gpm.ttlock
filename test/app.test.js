@@ -7,10 +7,11 @@ const fs = require('node:fs');
 const path = require('node:path');
 const Module = require('node:module');
 
+const env = {};
 // Minimal stand-in for the module that only exists on a Homey.
 const originalLoad = Module._load;
 Module._load = (name, ...rest) => (name === 'homey'
-  ? { App: class {}, Driver: class {}, Device: class {} }
+  ? { App: class {}, Driver: class {}, Device: class {}, env }
   : originalLoad(name, ...rest));
 
 const api = require('../api');
@@ -107,6 +108,7 @@ async function setup(server) {
   const triggers = [];
   const notifications = [];
   const listeners = {};
+  const webhook = {};
   const homey = {
     manifest: { version: 'test' },
     __: translate,
@@ -119,6 +121,13 @@ async function setup(server) {
     setTimeout: (fn, delay) => { if (delay === 3000) setImmediate(fn); return 1; },
     dashboards: { getWidget: () => ({ registerSettingAutocompleteListener: () => {} }) },
     clearTimeout: () => {},
+    cloud: {
+      createWebhook: async (...args) => {
+        webhook.created = args;
+        return { on: (event, fn) => { webhook[event] = fn; } };
+      },
+      getHomeyId: async () => 'homey1',
+    },
     clock: { getTimezone: () => 'America/Sao_Paulo' },
     notifications: { createNotification: async n => notifications.push(n.excerpt) },
     flow: {
@@ -165,6 +174,7 @@ async function setup(server) {
       setCapabilityOptions: async (k, v) => { device.options[k] = v; },
       registerCapabilityListener: (k, fn) => { device.set = { ...device.set, [k]: fn }; },
       addCapability: async k => { device.capabilities.push(k); },
+      removeCapability: async k => { device.capabilities = device.capabilities.filter(c => c !== k); },
       setCapabilityValue: async (k, v) => {
         assert.ok(device.hasCapability(k), `missing capability ${k}`);
         values[k] = v;
@@ -181,7 +191,7 @@ async function setup(server) {
     const handlers = {};
     return { handlers, setHandler: (id, fn) => { handlers[id] = fn; } };
   };
-  return { app, driver, settings, triggers, notifications, listeners, makeDevice, session };
+  return { app, driver, settings, triggers, notifications, listeners, makeDevice, session, webhook };
 }
 
 async function paired(t) {
@@ -272,6 +282,14 @@ test('passcodes and card numbers never leave the client', async t => {
   const client = [...env.app.clients.values()][0];
   const records = await client.getRecords(7, 0);
   assert.ok(!JSON.stringify(records).includes('445566'));
+
+  const user = async over => {
+    server.records = [record(1, { recordType: 4, keyboardPwd: undefined, ...over })];
+    return (await client.getRecords(7, 0))[0].user;
+  };
+  assert.equal(await user({ username: '445566' }), '', 'a passcode sent only as the name');
+  assert.equal(await user({ username: 'Alex' }), 'Alex');
+  assert.equal(await user({ username: '5511999998888' }), '5511999998888', 'a phone number is a name');
 });
 
 test('several pages of records are all read', async t => {
@@ -353,20 +371,50 @@ test('the account stays connected until the user disconnects it', async t => {
   assert.equal(lock.reason, locale.error.session);
 });
 
-test('the standard lock status cannot open the lock', async t => {
+test('the lock button is hidden by default, and unlocks only with permission', async t => {
   const { server, device } = await paired(t);
-  assert.deepEqual(device.options.locked, { setable: false });
+  const show = value => device.onSettings({ newSettings: { show_lock_button: value }, changedKeys: ['show_lock_button'] });
   await device.poll();
-  assert.equal(device.values.locked, true);
   device.deviceSettings.allow_flow_open = true;
-  await assert.rejects(device.set.locked(false), { message: locale.flow.no_direct_unlock });
+  await device.onInit();
+  assert.ok(!device.hasCapability('locked'), 'the permission alone does not show it');
+  device.deviceSettings.allow_flow_open = false;
+  assert.equal(device.values.ttlock_state, 'Locked', 'the state is still shown');
+
+  device.options.locked = { setable: false };
+  await show(true);
+  assert.deepEqual(device.options.locked, { setable: true });
+  assert.equal(device.values.locked, true, 'shows the state at once');
+  await assert.rejects(device.set.locked(false), { message: locale.flow.not_allowed });
   assert.deepEqual(server.opened, []);
+  device.deviceSettings.allow_flow_open = true;
+  assert.ok(device.hasCapability('locked'));
+  await device.set.locked(false);
+  assert.deepEqual(server.opened, ['7']);
+  assert.equal(device.values.locked, false);
+  device.deviceSettings.allow_flow_open = false;
+  await assert.rejects(device.set.locked(false), { message: locale.flow.not_allowed });
+  assert.equal(server.opened.length, 1, 'taking the permission back works at once');
   await device.set.locked(true);
   assert.equal(server.commands.at(-1).name, 'lock');
   server.openState = 2;
   device.stateDue = 0;
   await device.poll();
   assert.equal(device.values.locked, null, 'unknown is not shown as locked');
+
+  await show(false);
+  assert.ok(!device.hasCapability('locked'));
+  await show(true);
+  assert.ok(device.hasCapability('locked'));
+});
+
+test('an update removes the button that 0.5.0 always showed', async t => {
+  const { device } = await paired(t);
+  device.capabilities.push('locked');
+  await device.onInit();
+  assert.ok(!device.hasCapability('locked'));
+  await device.poll();
+  assert.equal(device.values.ttlock_state, 'Locked');
 });
 
 test('the debug log shows what happened, without secrets or user names', async t => {
@@ -557,8 +605,8 @@ test('only the keypad and permitted Flows can open: no writable capability', () 
   const setting = manifest.drivers[0].settings.find(({ id }) => id === 'allow_flow_open');
   assert.equal(setting.value, false);
   assert.ok(Object.values(manifest.capabilities).every(c => c.setable === false));
-  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['locked', 'measure_battery', 'measure_signal_strength']);
-  assert.deepEqual(manifest.drivers[0].capabilitiesOptions.locked, { setable: false });
+  assert.deepEqual(manifest.drivers[0].capabilities.filter(c => !c.startsWith('ttlock_')), ['measure_battery', 'measure_signal_strength']);
+  assert.equal(manifest.drivers[0].settings.find(({ id }) => id === 'show_lock_button').value, false);
   // These ids belong to Homey's own cards for a lock.
   assert.ok(manifest.flow.actions.every(({ id }) => id !== 'lock' && id !== 'unlock'));
   for (const card of [...manifest.flow.triggers, ...manifest.flow.conditions, ...manifest.flow.actions]) {
@@ -575,7 +623,7 @@ test('only the keypad and permitted Flows can open: no writable capability', () 
 });
 
 test('every way to open, lock or be refused has its own meaning', () => {
-  const kinds = { opened: [84, 85, 92], locked: [52, 53, 86], denied: [88, 91] };
+  const kinds = { opened: [84, 85, 92], locked: [52, 53, 59, 86], denied: [88, 91], alert: [65, 66], other: [60] };
   for (const [kind, types] of Object.entries(kinds)) {
     for (const type of types) assert.equal(describeRecord({ type, success: true }).kind, kind, `type ${type}`);
   }
@@ -838,4 +886,237 @@ test('a gateway shows when it is offline or removed, and works without a lock', 
   await gateway.check();
   assert.equal(gateway.available, false);
   assert.equal(gateway.reason, locale.error.gateway_gone);
+});
+
+async function withWebhook(t) {
+  Object.assign(env, { WEBHOOK_ID: 'hook', WEBHOOK_SECRET: 'hooksecret' });
+  t.after(() => { delete env.WEBHOOK_ID; delete env.WEBHOOK_SECRET; });
+  const all = await paired(t);
+  const delays = [];
+  all.device._schedule = delay => delays.push(delay);
+  return { ...all, delays };
+}
+
+const callback = (lockId = 7) => new URLSearchParams({
+  lockId, notifyType: 1, records: JSON.stringify([{ recordType: 4, keyboardPwd: '445566', username: 'Alex' }]),
+}).toString();
+
+test('without a webhook the app works, and with one it shows only the address', async t => {
+  const { env: plain } = await paired(t);
+  assert.deepEqual(await api.getWebhook({ homey: plain.app.homey }), { url: '', receivedAt: 0, failed: false });
+  const { env: hooked } = await withWebhook(t);
+  assert.deepEqual(hooked.webhook.created, ['hook', 'hooksecret', {}]);
+  const shown = await api.getWebhook({ homey: hooked.app.homey });
+  assert.equal(shown.url, 'https://webhooks.athom.com/webhook/hook?homey=homey1');
+  assert.ok(!JSON.stringify(shown).includes('hooksecret'));
+});
+
+test('a callback shows an opening at once, and the auto-lock soon after', async t => {
+  const { server, env: { webhook, app }, device, delays } = await withWebhook(t);
+  await device._run();
+  assert.equal(device.locked, true);
+
+  server.openState = 1;
+  delays.length = 0;
+  webhook.message({ body: callback() });
+  assert.deepEqual(delays, [0]);
+  await device._run();
+  assert.equal(device.locked, false);
+  assert.equal(delays.at(-1), 35000);
+
+  server.openState = 0;
+  await device._run();
+  assert.equal(device.locked, true);
+  assert.equal(delays.at(-1), 15 * 60000, 'fewer regular checks while callbacks arrive');
+  assert.deepEqual(server.opened, []);
+  const log = JSON.stringify(app.logLines);
+  assert.ok(!log.includes('445566') && !log.includes('Alex'));
+});
+
+test('callbacks are understood in any form, and only for locks in Homey', async t => {
+  const { env: { webhook }, delays } = await withWebhook(t);
+  for (const body of [callback(), { lockId: 7 }, '{"lockId":7}', Buffer.from(callback())]) webhook.message({ body });
+  assert.equal(delays.length, 4);
+  for (const body of [callback(8), undefined, null, '', 'null', 'x', [], { lockId: {} }]) webhook.message({ body });
+  assert.equal(delays.length, 4);
+});
+
+test('a callback during a check is not lost', async t => {
+  const { server, env: { webhook }, device, delays } = await withWebhook(t);
+  const running = device._run();
+  webhook.message({ body: callback() });
+  await running;
+  assert.equal(delays.at(-1), 0);
+  server.openState = 1;
+  await device._run();
+  assert.equal(device.locked, false);
+  assert.equal(delays.at(-1), 35000);
+});
+
+test('callbacks cannot use up the API limit', async t => {
+  const { server, env: { webhook }, device, delays } = await withWebhook(t);
+  for (let i = 0; i < 50; i++) webhook.message({ body: callback() });
+  assert.equal(delays.length, 30);
+
+  device.callbacks = [];
+  server.fail = 30006;
+  await device._run();
+  const { length } = delays;
+  webhook.message({ body: callback() });
+  assert.equal(delays.length, length, 'waits until the pause is over');
+});
+
+test('regular checks are frequent again when callbacks stop arriving', async t => {
+  const { server, env: { webhook }, device, delays } = await withWebhook(t);
+  await device._run();
+  assert.equal(delays.at(-1), 60000, 'until the first callback');
+  webhook.message({ body: callback() });
+  await device._run();
+  assert.equal(delays.at(-1), 15 * 60000);
+
+  device.callbackAt -= 6 * 60000;
+  await device._run();
+  assert.equal(delays.at(-1), 15 * 60000, 'nothing happened, so nothing was missed');
+  server.records = [record(1)];
+  await device._run();
+  assert.equal(delays.at(-1), 60000);
+
+  webhook.message({ body: callback() });
+  server.fail = 1;
+  await device._run();
+  assert.equal(delays.at(-1), 60000, 'a failed check is repeated soon');
+});
+
+test('an opening from Homey shows at once, and is read again after the auto-lock', async t => {
+  const { server, env, device } = await paired(t);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  await device._run();
+  const reads = stateReads(server);
+  await device.unlock();
+  assert.equal(device.locked, false);
+  assert.equal(device.values.ttlock_state, 'Unlocked');
+
+  server.records = [record(1, { recordType: 12 })];
+  await device._run();
+  assert.deepEqual(env.triggers.map(e => e.id), ['became_unlocked', 'lock_opened']);
+  assert.equal(stateReads(server), reads, 'not read while it is still open');
+  assert.equal(device.locked, false);
+  assert.ok(delays.at(-1) > 5000 && delays.at(-1) <= 10000, 'the check for its record is kept');
+  device.soonAt = 0;
+  await device._run();
+  assert.ok(delays.at(-1) > 30000 && delays.at(-1) <= 35000);
+
+  device.openUntil = Date.now();
+  await device._run();
+  assert.equal(device.locked, true);
+  assert.equal(delays.at(-1), 60000);
+
+  await device.unlock();
+  await env.listeners.lock_and_check({ device });
+  assert.equal(device.locked, true, 'locking is shown at once too');
+  await device.unlock();
+  server.records.push(record(2, { recordType: 45 }));
+  await device._run();
+  assert.equal(device.locked, true, 'an auto-lock event ends the wait');
+
+  server.unlockError = -3003;
+  await assert.rejects(device.unlock());
+  assert.equal(device.locked, true, 'a failed opening is not shown');
+});
+
+test('the state Flows start once per change, not on unknown or after a restart', async t => {
+  const { server, env, device } = await paired(t);
+  const ids = () => env.triggers.map(e => e.id);
+  device._schedule = () => {};
+  const read = async state => {
+    server.openState = state;
+    device.stateDue = 0;
+    await device._run();
+  };
+  await read(0);
+  assert.deepEqual(ids(), [], 'the first state is only the baseline');
+  await read(1);
+  await read(1);
+  await read(2);
+  assert.deepEqual(ids(), ['became_unlocked']);
+  device.knownLocked = undefined; // an app restart
+  await read(1);
+  assert.deepEqual(ids(), ['became_unlocked']);
+  await read(0);
+  assert.deepEqual(ids(), ['became_unlocked', 'became_locked']);
+});
+
+test('a failure to lock or unlock is an alert, not denied access', async t => {
+  const { server, env, device } = await paired(t);
+  await device.poll();
+  server.records = [record(1, { recordType: 65, success: 0 }), record(2, { recordType: 66, success: 0 })];
+  await device.poll();
+  assert.deepEqual(env.triggers.map(e => e.id), ['lock_alert', 'lock_alert']);
+  assert.match(env.notifications[0], /failed to unlock/);
+});
+
+test('a passing failure keeps the lock available and is retried soon', async t => {
+  const { server, device } = await paired(t);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  device.deviceSettings.poll_interval = 3600;
+  await device._run();
+  server.fail = 90000;
+  await device._run();
+  await device._run();
+  assert.equal(device.available, true);
+  assert.equal(delays.at(-1), 2 * 60000);
+  await device._run();
+  assert.equal(device.available, false);
+  assert.equal(delays.at(-1), 3600000);
+  server.fail = null;
+  await device._run();
+  assert.equal(device.available, true);
+
+  server.fail = 10003;
+  await device._run();
+  assert.equal(device.available, false, 'a failure that needs the user is shown at once');
+});
+
+test('a command during a check keeps its own check', async t => {
+  const { device } = await paired(t);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  const running = device._run();
+  await device.unlock();
+  await running;
+  assert.ok(delays.at(-1) > 5000 && delays.at(-1) <= 10000);
+});
+
+test('the webhook keeps trying until the cloud of Homey answers', async t => {
+  const { env: { app, webhook } } = await withWebhook(t);
+  const { homey } = app;
+  const retries = [];
+  homey.setTimeout = (fn, delay) => { retries.push({ fn, delay }); return 1; };
+  const { getHomeyId } = homey.cloud;
+  homey.cloud.getHomeyId = async () => { throw new Error('offline'); };
+  Object.assign(app.webhook, { url: '' });
+  webhook.created = null;
+  await app._connectWebhook(60000);
+  assert.equal(app.getWebhook().failed, true);
+  assert.equal(webhook.created, null, 'no webhook is left behind');
+  await retries[0].fn();
+  assert.deepEqual(retries.map(({ delay }) => delay), [60000, 120000]);
+
+  homey.cloud.getHomeyId = getHomeyId;
+  await app._connectWebhook(60000);
+  assert.equal(app.getWebhook().failed, false);
+  assert.match(app.getWebhook().url, /homey1$/);
+});
+
+test('API calls are counted per month, also over a restart', async t => {
+  const { server, env: { app, settings }, device } = await paired(t);
+  await device.poll();
+  const usage = await api.getUsage({ homey: app.homey });
+  assert.equal(usage.count, server.calls.length);
+  await app.onUninit();
+  assert.deepEqual(settings.usage, usage);
+  app.usage = { month: '2020-01', count: 500 };
+  assert.equal(app.getUsage().count, 0);
 });

@@ -11,6 +11,7 @@ const GATEWAY_OFFLINE_INTERVAL = 10 * MINUTE;
 // These often pass by themselves, so they are only reported when they persist.
 const PASSING_ERRORS = ['network', 'api'];
 const PASSING_ERROR_LIMIT = 3;
+const PASSING_ERROR_RETRY = 2 * MINUTE;
 // Time for the gateway to upload the record of a remote opening.
 const RECORD_DELAY = 10 * 1000;
 // Time for the bolt to move before asking the lock for its state.
@@ -20,8 +21,16 @@ const STATE_INTERVAL = 30 * MINUTE;
 // While unlocked, the state is read again sooner: not every lock reports that it locked itself.
 const UNLOCKED_INTERVAL = 2 * MINUTE;
 // Also added to locks that were in Homey before these existed.
-const NEW_CAPABILITIES = ['locked', 'ttlock_state', 'measure_signal_strength'];
+const NEW_CAPABILITIES = ['ttlock_state', 'measure_signal_strength'];
 const LIMIT_PAUSE = 60 * MINUTE;
+// After an opening: long enough for a 30 second auto-lock.
+const RELOCK_DELAY = 35 * 1000;
+// Anyone who knows the webhook's address can call it, so it may not use up the API limit.
+const MAX_CALLBACKS = 30;
+// While callbacks arrive, regular checks are only a safety net.
+const CALLBACK_INTERVAL = 15 * MINUTE;
+// A new event without a callback this recently means that callbacks do not arrive.
+const CALLBACK_GRACE = 5 * MINUTE;
 // After an outage, old events are still notified but no longer start Flows.
 const FLOW_MAX_AGE = 60 * MINUTE;
 
@@ -31,15 +40,7 @@ class LockDevice extends Homey.Device {
     for (const id of NEW_CAPABILITIES) {
       if (!this.hasCapability(id)) await this.addCapability(id);
     }
-    // Only a status: opening needs the keypad or a permitted Flow card.
-    if (this.getCapabilityOptions('locked').setable !== false) {
-      await this.setCapabilityOptions('locked', { setable: false });
-    }
-    // In case something sets it anyway. Locking is always allowed.
-    this.registerCapabilityListener('locked', async locked => {
-      if (!locked) throw new Error(this.homey.__('flow.no_direct_unlock'));
-      await this.flowLock();
-    });
+    await this._showLockButton(this.getSetting('show_lock_button') === true);
     this.restart();
   }
 
@@ -53,6 +54,32 @@ class LockDevice extends Homey.Device {
 
   async onSettings({ newSettings, changedKeys }) {
     if (changedKeys.includes('poll_interval')) this._schedule(newSettings.poll_interval * 1000);
+    if (changedKeys.includes('show_lock_button')) await this._showLockButton(newSettings.show_lock_button);
+  }
+
+  /**
+   * Adds or removes Homey's lock button. Homey draws it even when it is read-only,
+   * so hiding it means removing the capability.
+   * @param {boolean} show
+   */
+  async _showLockButton(show) {
+    if (!show) {
+      if (this.hasCapability('locked')) await this.removeCapability('locked');
+      return;
+    }
+    if (!this.hasCapability('locked')) await this.addCapability('locked');
+    // Version 0.5.0 made it read-only.
+    if (this.getCapabilityOptions('locked').setable !== true) {
+      await this.setCapabilityOptions('locked', { setable: true });
+    }
+    if (!this.lockButtonReady) {
+      this.lockButtonReady = true;
+      // Unlocks only with the same permission as a Flow, checked on every press.
+      this.registerCapabilityListener('locked', async locked => {
+        await (locked ? this.flowLock() : this.flowUnlock());
+      });
+    }
+    await this.setCapabilityValue('locked', this.locked ?? null);
   }
 
   _stop() {
@@ -67,7 +94,36 @@ class LockDevice extends Homey.Device {
     this.gatewayMisses = 0;
     this._expectStateChange();
     this.failures = 0;
+    this.pausedUntil = 0;
+    this.openUntil = 0;
+    this.soonAt = 0;
     this._schedule(0);
+  }
+
+  /** Checks the lock now, because TTLock reported an event. Limited per hour. */
+  checkNow() {
+    const now = Date.now();
+    this.callbackAt = now;
+    this.callbacksWork = true;
+    if (this.stopped || now < this.pausedUntil) return;
+    this.callbacks = (this.callbacks || []).filter(time => now - time < 60 * MINUTE);
+    if (this.callbacks.length >= MAX_CALLBACKS) {
+      this.callbacksWork = false;
+      this.homey.app.debug('Webhook ignored: too many this hour');
+      return;
+    }
+    this.callbacks.push(now);
+    this.recheck = true;
+    // The running check may have read the lock before this event.
+    this.again = Boolean(this.running);
+    this._expectStateChange();
+    if (!this.running) this._schedule(0);
+  }
+
+  /** @returns {number} time until the next regular check, in ms */
+  _interval() {
+    const interval = this.getSetting('poll_interval') * 1000;
+    return this.callbacksWork ? Math.max(interval, CALLBACK_INTERVAL) : interval;
   }
 
   _schedule(delay) {
@@ -76,26 +132,64 @@ class LockDevice extends Homey.Device {
     this.timer = this.homey.setTimeout(() => this._run(), delay);
   }
 
+  /**
+   * Checks again shortly after a command, also when another check is running or comes first.
+   * @param {number} delay in ms
+   */
+  _checkSoon(delay) {
+    this.soonAt = Date.now() + delay;
+    this._schedule(delay);
+  }
+
   async _run() {
     // Settings or a repair can ask for a poll while one is still running.
     if (this.running) return;
+    // A timer can fire slightly early.
+    if (this.soonAt - Date.now() < 1000) this.soonAt = 0;
     this.running = true;
+    this.again = false;
     let delay = this.getSetting('poll_interval') * 1000;
     try {
       await this.poll();
       if (!this.getAvailable()) await this.setAvailable();
       await this._reportBack();
+      delay = this._interval();
+      if (this.recheck && !this.again) {
+        this.recheck = false;
+        // Shows it as locked again soon after it locks itself.
+        if (this.locked === false) {
+          this.stateDue = 0;
+          delay = Math.min(delay, RELOCK_DELAY);
+        }
+      }
+      const open = this.openUntil - Date.now();
+      if (open > 0) delay = Math.min(delay, open);
     } catch (err) {
       this.error(err);
       // The lock may be used meanwhile: read its state first when it is back.
       this._expectStateChange();
       this.homey.app.debug(`Poll failed: ${err.message}`);
-      if (err.kind === 'limit') delay = LIMIT_PAUSE;
+      if (err.kind === 'limit') {
+        delay = LIMIT_PAUSE;
+        this.pausedUntil = Date.now() + LIMIT_PAUSE;
+        this.again = false;
+      }
       const reason = this.homey.app.errorMessage(err);
-      await this.setUnavailable(reason).catch(this.error);
-      await this._reportOutage(err, reason).catch(this.error);
+      this.failures++;
+      const passing = PASSING_ERRORS.includes(err.kind) && this.failures < PASSING_ERROR_LIMIT;
+      if (passing) delay = Math.min(delay, PASSING_ERROR_RETRY);
+      // An unavailable device gets the latest reason.
+      if (!passing || !this.getAvailable()) await this.setUnavailable(reason).catch(this.error);
+      if (!passing) await this._reportOutage(reason).catch(this.error);
     } finally {
       this.running = false;
+    }
+    if (this.again) {
+      this._expectStateChange();
+      delay = 0;
+    }
+    if (this.soonAt && Date.now() >= this.pausedUntil) {
+      delay = Math.min(delay, Math.max(0, this.soonAt - Date.now()));
     }
     this.homey.app.debug(`Next check in ${delay / 1000} s`);
     this._schedule(delay);
@@ -125,6 +219,11 @@ class LockDevice extends Homey.Device {
       this.homey.app.debug(`Event: type ${event.type}, ${event.kind}, ${event.description}, ${age} s ago`);
     }
 
+    if (!first && events.length && this.callbacksWork && now - this.callbackAt > CALLBACK_GRACE) {
+      this.callbacksWork = false;
+      this.homey.app.debug('Webhook missed an event: back to the normal interval');
+    }
+
     // Saved before notifying: a crash may lose an event but never repeats one.
     await this.setStoreValue('records', state);
     if (events.length) await this._show(events[events.length - 1]);
@@ -136,7 +235,8 @@ class LockDevice extends Homey.Device {
     await this._checkGateway(client, lockId, now);
 
     if (events.length) this._expectStateChange();
-    if (now >= this.stateDue) {
+    if (events.some(({ kind, date }) => kind === 'locked' && date >= this.openUntil - RELOCK_DELAY)) this.openUntil = 0;
+    if (now >= this.stateDue && now >= this.openUntil) {
       await this._readState(client, lockId).catch(err => {
         // Not every lock can tell its state: that must not make the device unavailable.
         if (['session', 'client', 'limit'].includes(err.kind)) throw err;
@@ -168,11 +268,37 @@ class LockDevice extends Homey.Device {
         this.unlockedInterval *= 2;
       }
       this.stateDue = Date.now() + wait;
-      const state = { true: 'locked', false: 'unlocked' }[locked] || 'unknown';
-      this.homey.app.debug(`State: ${state}`);
-      await this.setCapabilityValue('locked', locked);
-      await this.setCapabilityValue('ttlock_state', this.homey.__(`state.${state}`));
+      this.openUntil = 0;
+      await this._showState(locked);
     }
+  }
+
+  /** @param {boolean|null} locked null when unknown */
+  async _showState(locked) {
+    this.locked = locked;
+    const state = { true: 'locked', false: 'unlocked' }[locked] || 'unknown';
+    this.homey.app.debug(`State: ${state}`);
+    if (this.hasCapability('locked')) await this.setCapabilityValue('locked', locked);
+    await this.setCapabilityValue('ttlock_state', this.homey.__(`state.${state}`));
+    await this._announceState(locked);
+  }
+
+  /**
+   * Starts the Flows for a change of state. The last known state is stored, so that neither a
+   * restart nor an unknown state in between starts them twice or hides a change.
+   * @param {boolean|null} locked null when unknown
+   */
+  async _announceState(locked) {
+    if (locked === null) return;
+    const previous = this.knownLocked ?? this.getStoreValue('locked') ?? null;
+    this.knownLocked = locked;
+    if (previous === locked) return;
+    await this.setStoreValue('locked', locked);
+    if (previous === null) return;
+    const name = locked ? 'locked' : 'unlocked';
+    await (locked ? this.driver.lockedTrigger : this.driver.unlockedTrigger).trigger(this, {}, {})
+      .then(() => this.homey.app.debug(`Flow trigger sent: became ${name}`))
+      .catch(err => this.homey.app.debug(`Flow trigger FAILED: ${err.message}`));
   }
 
   async _checkGateway(client, lockId, now) {
@@ -207,10 +333,8 @@ class LockDevice extends Homey.Device {
   }
 
   // Stored, so a restart during an outage neither repeats the report nor loses the recovery.
-  async _reportOutage(err, reason) {
-    this.failures++;
+  async _reportOutage(reason) {
     if (this.getStoreValue('outage')) return;
-    if (PASSING_ERRORS.includes(err.kind) && this.failures < PASSING_ERROR_LIMIT) return;
     await this.setStoreValue('outage', true);
     await this._notifyAvailability('unavailable', { reason });
   }
@@ -271,7 +395,7 @@ class LockDevice extends Homey.Device {
   /** Locks, and rejects unless the lock itself confirms it. */
   async _lockAndConfirm(client, lockId) {
     await client.lock(lockId);
-    this._schedule(RECORD_DELAY);
+    this._checkSoon(RECORD_DELAY);
     let locked = null;
     for (let i = 0; i < CONFIRM_ATTEMPTS && !locked; i++) {
       await new Promise(resolve => { this.homey.setTimeout(resolve, CONFIRM_DELAY); });
@@ -356,8 +480,11 @@ class LockDevice extends Homey.Device {
   async unlock() {
     await this._client().unlock(Number(this.getData().id));
     this._expectStateChange();
+    // The gateway confirmed the opening: shown now, and read again when the lock may have locked itself.
+    this.openUntil = Date.now() + RELOCK_DELAY;
+    await this._showState(false).catch(this.error);
     // The opening shows up as a record, which updates the device and the timeline.
-    this._schedule(RECORD_DELAY);
+    this._checkSoon(RECORD_DELAY);
   }
 
   _user(event) {
