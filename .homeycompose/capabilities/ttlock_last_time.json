@@ -1,6 +1,6 @@
 {
   "type": "string",
-  "title": { "en": "Last event time" },
+  "title": { "en": "Last event time", "nl": "Tijd van laatste gebeurtenis", "de": "Zeit des letzten Ereignisses", "es": "Hora del último evento" },
   "getable": true,
   "setable": false,
   "insights": false,

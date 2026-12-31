@@ -1,5 +1,5 @@
 {
-  "name": { "en": "TTLock lock or gateway" },
+  "name": { "en": "TTLock lock or gateway", "nl": "TTLock-slot of -gateway", "de": "TTLock-Schloss oder -Gateway", "es": "Cerradura o gateway de TTLock" },
   "class": "lock",
   "platforms": ["local"],
   "connectivity": ["cloud"],

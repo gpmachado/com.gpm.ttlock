@@ -3,23 +3,35 @@
     "id": "poll_interval",
     "type": "number",
     "label": {
-      "en": "Check for new events every"
+      "en": "Check for new events every",
+      "nl": "Controleren op nieuwe gebeurtenissen elke",
+      "de": "Nach neuen Ereignissen suchen alle",
+      "es": "Buscar eventos nuevos cada"
     },
     "hint": {
-      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval. While faster updates (a webhook) work, the app checks every 15 minutes at most."
+      "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval. While faster updates (a webhook) work, the app checks every 15 minutes at most.",
+      "nl": "Met een gratis TTLock-ontwikkelaarsaccount zijn 30.000 API-aanroepen per maand mogelijk. Eén slot dat elke 120 seconden wordt gecontroleerd, gebruikt er ongeveer 28.000. Kies bij meer sloten een langer interval. Zolang snellere updates (een webhook) werken, controleert de app hooguit elke 15 minuten.",
+      "de": "Ein kostenloses TTLock-Entwicklerkonto erlaubt 30.000 API-Aufrufe pro Monat. Ein Schloss, das alle 120 Sekunden geprüft wird, verbraucht etwa 28.000. Wähle bei mehreren Schlössern ein längeres Intervall. Solange schnellere Updates (ein Webhook) funktionieren, prüft die App höchstens alle 15 Minuten.",
+      "es": "Una cuenta gratuita de desarrollador de TTLock permite 30.000 llamadas a la API al mes. Una cerradura comprobada cada 120 segundos usa unas 28.000. Con más cerraduras, usa un intervalo más largo. Mientras funcionen las actualizaciones más rápidas (un webhook), la app comprueba como máximo cada 15 minutos."
     },
     "value": 120,
     "min": 120,
     "max": 3600,
     "units": {
-      "en": "seconds"
+      "en": "seconds",
+      "nl": "seconden",
+      "de": "Sekunden",
+      "es": "segundos"
     }
   },
   {
     "id": "notify_opened",
     "type": "checkbox",
     "label": {
-      "en": "Notify every time the lock is opened"
+      "en": "Notify every time the lock is opened",
+      "nl": "Melding bij elke opening van het slot",
+      "de": "Bei jedem Öffnen des Schlosses benachrichtigen",
+      "es": "Avisar cada vez que se abra la cerradura"
     },
     "value": true
   },
@@ -27,7 +39,10 @@
     "id": "notify_problems",
     "type": "checkbox",
     "label": {
-      "en": "Notify denied access and alerts"
+      "en": "Notify denied access and alerts",
+      "nl": "Melding bij geweigerde toegang en waarschuwingen",
+      "de": "Bei verweigertem Zugang und Alarmen benachrichtigen",
+      "es": "Avisar de accesos denegados y alertas"
     },
     "value": true
   },
@@ -35,7 +50,10 @@
     "id": "notify_unavailable",
     "type": "checkbox",
     "label": {
-      "en": "Notify when the lock becomes unavailable, and when it is back"
+      "en": "Notify when the lock becomes unavailable, and when it is back",
+      "nl": "Melding als het slot niet beschikbaar is en als het terug is",
+      "de": "Benachrichtigen, wenn das Schloss nicht verfügbar ist und wenn es zurück ist",
+      "es": "Avisar cuando la cerradura deje de estar disponible y cuando vuelva"
     },
     "value": true
   },
@@ -43,10 +61,16 @@
     "id": "allow_flow_open",
     "type": "checkbox",
     "label": {
-      "en": "I understand the risk: allow unlocking without a PIN"
+      "en": "I understand the risk: allow unlocking without a PIN",
+      "nl": "Ik begrijp het risico: ontgrendelen zonder pincode toestaan",
+      "de": "Ich verstehe das Risiko: Entriegeln ohne PIN erlauben",
+      "es": "Entiendo el riesgo: permitir desbloquear sin PIN"
     },
     "hint": {
-      "en": "Allows Flows, and the lock button if you show it, to unlock. Anyone who can use them on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+      "en": "Allows Flows, and the lock button if you show it, to unlock. Anyone who can use them on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works.",
+      "nl": "Hiermee mogen Flows, en de slotknop als je die toont, ontgrendelen. Iedereen die ze op deze Homey kan gebruiken, kan de deur dan zonder pincode openen, en door een fout in een Flow kan hij ontgrendeld blijven. Ook nodig om het slot ontgrendeld te houden en automatisch vergrendelen te wijzigen. Vergrendelen vanuit een Flow werkt altijd.",
+      "de": "Erlaubt Flows und der Schlosstaste, falls du sie anzeigst, das Entriegeln. Wer sie auf diesem Homey benutzen kann, kann die Tür dann ohne PIN öffnen, und ein Fehler in einem Flow kann sie entriegelt lassen. Auch nötig, um das Schloss entriegelt zu lassen und die automatische Verriegelung zu ändern. Verriegeln aus einem Flow funktioniert immer.",
+      "es": "Permite que los Flows, y el botón de la cerradura si lo muestras, desbloqueen. Cualquiera que pueda usarlos en este Homey podrá abrir la puerta sin PIN, y un error en un Flow puede dejarla desbloqueada. También es necesario para mantenerla desbloqueada y para cambiar el bloqueo automático. Bloquear desde un Flow siempre funciona."
     },
     "value": false
   },
@@ -54,10 +78,16 @@
     "id": "show_lock_button",
     "type": "checkbox",
     "label": {
-      "en": "Show the lock button"
+      "en": "Show the lock button",
+      "nl": "Slotknop tonen",
+      "de": "Schlosstaste anzeigen",
+      "es": "Mostrar el botón de la cerradura"
     },
     "hint": {
-      "en": "Adds Homey's large lock button to the device. It always locks. It only unlocks if you also allow unlocking without a PIN, and then a single tap opens the door. When off, the button is removed and the state is still shown as text. Flows that use Homey's own cards for this button stop working when it is removed."
+      "en": "Adds Homey's large lock button to the device. It always locks. It only unlocks if you also allow unlocking without a PIN, and then a single tap opens the door. When off, the button is removed and the state is still shown as text. Flows that use Homey's own cards for this button stop working when it is removed.",
+      "nl": "Voegt de grote slotknop van Homey toe aan het apparaat. Vergrendelen kan altijd. Ontgrendelen kan alleen als je ook ontgrendelen zonder pincode toestaat, en dan opent één tik de deur. Als dit uit staat, wordt de knop verwijderd en blijft de status als tekst zichtbaar. Flows met Homey's eigen kaarten voor deze knop werken niet meer als hij wordt verwijderd.",
+      "de": "Fügt dem Gerät die große Schlosstaste von Homey hinzu. Verriegeln geht immer. Entriegeln geht nur, wenn du auch das Entriegeln ohne PIN erlaubst, und dann öffnet ein einziges Tippen die Tür. Wenn dies ausgeschaltet ist, wird die Taste entfernt und der Status weiterhin als Text angezeigt. Flows mit Homeys eigenen Karten für diese Taste funktionieren nicht mehr, wenn sie entfernt wird.",
+      "es": "Añade al dispositivo el botón grande de cerradura de Homey. Siempre bloquea. Solo desbloquea si además permites desbloquear sin PIN, y entonces un solo toque abre la puerta. Si está desactivado, el botón se quita y el estado se sigue mostrando como texto. Los Flows que usan las tarjetas propias de Homey para este botón dejan de funcionar cuando se quita."
     },
     "value": false
   }

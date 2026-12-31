@@ -1,7 +1,7 @@
 'use strict';
 
 const Homey = require('homey');
-const { processRecords, LOOKBACK } = require('../../lib/records');
+const { isKnown, processRecords, LOOKBACK } = require('../../lib/records');
 const { TTLockError } = require('../../lib/TTLockClient');
 
 const MINUTE = 60 * 1000;
@@ -555,6 +555,12 @@ class LockDevice extends Homey.Device {
     this._checkSoon(RECORD_DELAY);
   }
 
+  /** @returns {string} how it was opened, in the language of this Homey */
+  _method({ type, description }) {
+    if (!isKnown(type)) return this.homey.__('method.unknown', { type });
+    return this.homey.__(`method.${description.toLowerCase().replace(/[^a-z0-9]+/g, '_')}`);
+  }
+
   _user(event) {
     return event.user || this.homey.__('unknown_user');
   }
@@ -571,7 +577,7 @@ class LockDevice extends Homey.Device {
 
   async _show(event) {
     await this.setCapabilityValue('ttlock_last_event',
-      this.homey.__(`event.${event.kind}`, { method: event.description }));
+      this.homey.__(`event.${event.kind}`, { method: this._method(event) }));
     await this.setCapabilityValue('ttlock_last_user', this._user(event));
     await this.setCapabilityValue('ttlock_last_time', this._time(event));
   }
@@ -584,7 +590,7 @@ class LockDevice extends Homey.Device {
     }[event.kind];
     if (!card) return;
 
-    const tokens = { user: this._user(event), method: event.description, time: this._time(event) };
+    const tokens = { user: this._user(event), method: this._method(event), time: this._time(event) };
 
     if (now - event.date <= FLOW_MAX_AGE) {
       await card.trigger(this, tokens, { method: event.method })

@@ -1,8 +1,8 @@
 {
-  "name": { "en": "Lock keypad" },
+  "name": { "en": "Lock keypad", "nl": "Toetsenblok voor slot", "de": "Tastenfeld für das Schloss", "es": "Teclado de la cerradura" },
   "height": 372,
   "settings": [
-    { "id": "lock", "type": "autocomplete", "title": { "en": "Lock" } }
+    { "id": "lock", "type": "autocomplete", "title": { "en": "Lock", "nl": "Slot", "de": "Schloss", "es": "Cerradura" } }
   ],
   "api": {
     "getStatus": { "method": "GET", "path": "/" },

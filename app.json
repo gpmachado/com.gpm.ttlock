@@ -1,7 +1,7 @@
 {
   "_comment": "This file is generated. Please edit .homeycompose/app.json instead.",
   "id": "com.gpm.ttlock",
-  "version": "0.6.0",
+  "version": "0.1.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -11,7 +11,10 @@
     "en": "TTLock Guard"
   },
   "description": {
-    "en": "See who opened your lock, and open it safely with a PIN"
+    "en": "See who opened your lock, and open it safely with a PIN",
+    "nl": "Zie wie je slot heeft geopend en open het veilig met een pincode",
+    "de": "Sieh, wer dein Schloss geöffnet hat, und öffne es sicher mit einer PIN",
+    "es": "Mira quién abrió tu cerradura y ábrela de forma segura con un PIN"
   },
   "category": [
     "security"
@@ -73,43 +76,70 @@
       {
         "id": "lock_opened",
         "title": {
-          "en": "The lock was opened"
+          "en": "The lock was opened",
+          "nl": "Het slot is geopend",
+          "de": "Das Schloss wurde geöffnet",
+          "es": "La cerradura se abrió"
         },
         "titleFormatted": {
-          "en": "The lock was opened with [[method]]"
+          "en": "The lock was opened with [[method]]",
+          "nl": "Het slot is geopend met [[method]]",
+          "de": "Das Schloss wurde mit [[method]] geöffnet",
+          "es": "La cerradura se abrió con [[method]]"
         },
         "hint": {
-          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows.",
+          "nl": "Start wanneer Homey de gebeurtenis leest, meestal binnen het interval uit de apparaatinstellingen. Gebeurtenissen van meer dan een uur geleden starten geen Flows.",
+          "de": "Startet, wenn Homey das Ereignis liest, meist innerhalb des Intervalls aus den Geräteeinstellungen. Ereignisse, die älter als eine Stunde sind, starten keine Flows.",
+          "es": "Se inicia cuando Homey lee el evento, normalmente dentro del intervalo definido en los ajustes del dispositivo. Los eventos de hace más de una hora no inician Flows."
         },
         "tokens": [
           {
             "name": "user",
             "type": "string",
             "title": {
-              "en": "User"
+              "en": "User",
+              "nl": "Gebruiker",
+              "de": "Benutzer",
+              "es": "Usuario"
             },
             "example": {
-              "en": "Alex"
+              "en": "Alex",
+              "nl": "Alex",
+              "de": "Alex",
+              "es": "Alex"
             }
           },
           {
             "name": "method",
             "type": "string",
             "title": {
-              "en": "Method"
+              "en": "Method",
+              "nl": "Methode",
+              "de": "Methode",
+              "es": "Método"
             },
             "example": {
-              "en": "card"
+              "en": "card",
+              "nl": "kaart",
+              "de": "Karte",
+              "es": "tarjeta"
             }
           },
           {
             "name": "time",
             "type": "string",
             "title": {
-              "en": "Time"
+              "en": "Time",
+              "nl": "Tijd",
+              "de": "Zeit",
+              "es": "Hora"
             },
             "example": {
-              "en": "27/12, 22:10"
+              "en": "27/12, 22:10",
+              "nl": "27/12, 22:10",
+              "de": "27/12, 22:10",
+              "es": "27/12, 22:10"
             }
           }
         ],
@@ -123,61 +153,91 @@
             "name": "method",
             "type": "dropdown",
             "title": {
-              "en": "Method"
+              "en": "Method",
+              "nl": "Methode",
+              "de": "Methode",
+              "es": "Método"
             },
             "values": [
               {
                 "id": "any",
                 "title": {
-                  "en": "any method"
+                  "en": "any method",
+                  "nl": "een willekeurige methode",
+                  "de": "einer beliebigen Methode",
+                  "es": "cualquier método"
                 }
               },
               {
                 "id": "card",
                 "title": {
-                  "en": "a card"
+                  "en": "a card",
+                  "nl": "een kaart",
+                  "de": "einer Karte",
+                  "es": "una tarjeta"
                 }
               },
               {
                 "id": "app",
                 "title": {
-                  "en": "the phone app"
+                  "en": "the phone app",
+                  "nl": "de telefoon-app",
+                  "de": "der Handy-App",
+                  "es": "la app del teléfono"
                 }
               },
               {
                 "id": "gateway",
                 "title": {
-                  "en": "the gateway (remotely)"
+                  "en": "the gateway (remotely)",
+                  "nl": "de gateway (op afstand)",
+                  "de": "dem Gateway (aus der Ferne)",
+                  "es": "el gateway (a distancia)"
                 }
               },
               {
                 "id": "passcode",
                 "title": {
-                  "en": "a passcode"
+                  "en": "a passcode",
+                  "nl": "een toegangscode",
+                  "de": "einem Zugangscode",
+                  "es": "un código de acceso"
                 }
               },
               {
                 "id": "fingerprint",
                 "title": {
-                  "en": "a fingerprint"
+                  "en": "a fingerprint",
+                  "nl": "een vingerafdruk",
+                  "de": "einem Fingerabdruck",
+                  "es": "una huella dactilar"
                 }
               },
               {
                 "id": "remote",
                 "title": {
-                  "en": "a remote control"
+                  "en": "a remote control",
+                  "nl": "een afstandsbediening",
+                  "de": "einer Fernbedienung",
+                  "es": "un mando a distancia"
                 }
               },
               {
                 "id": "key",
                 "title": {
-                  "en": "a mechanical key"
+                  "en": "a mechanical key",
+                  "nl": "een mechanische sleutel",
+                  "de": "einem mechanischen Schlüssel",
+                  "es": "una llave mecánica"
                 }
               },
               {
                 "id": "other",
                 "title": {
-                  "en": "something else"
+                  "en": "something else",
+                  "nl": "iets anders",
+                  "de": "etwas anderem",
+                  "es": "otra cosa"
                 }
               }
             ]
@@ -187,40 +247,64 @@
       {
         "id": "access_denied",
         "title": {
-          "en": "Access was denied"
+          "en": "Access was denied",
+          "nl": "Toegang is geweigerd",
+          "de": "Der Zugang wurde verweigert",
+          "es": "Se denegó el acceso"
         },
         "hint": {
-          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows.",
+          "nl": "Start wanneer Homey de gebeurtenis leest, meestal binnen het interval uit de apparaatinstellingen. Gebeurtenissen van meer dan een uur geleden starten geen Flows.",
+          "de": "Startet, wenn Homey das Ereignis liest, meist innerhalb des Intervalls aus den Geräteeinstellungen. Ereignisse, die älter als eine Stunde sind, starten keine Flows.",
+          "es": "Se inicia cuando Homey lee el evento, normalmente dentro del intervalo definido en los ajustes del dispositivo. Los eventos de hace más de una hora no inician Flows."
         },
         "tokens": [
           {
             "name": "user",
             "type": "string",
             "title": {
-              "en": "User"
+              "en": "User",
+              "nl": "Gebruiker",
+              "de": "Benutzer",
+              "es": "Usuario"
             },
             "example": {
-              "en": "Alex"
+              "en": "Alex",
+              "nl": "Alex",
+              "de": "Alex",
+              "es": "Alex"
             }
           },
           {
             "name": "method",
             "type": "string",
             "title": {
-              "en": "Method"
+              "en": "Method",
+              "nl": "Methode",
+              "de": "Methode",
+              "es": "Método"
             },
             "example": {
-              "en": "deleted card"
+              "en": "deleted card",
+              "nl": "verwijderde kaart",
+              "de": "gelöschte Karte",
+              "es": "tarjeta eliminada"
             }
           },
           {
             "name": "time",
             "type": "string",
             "title": {
-              "en": "Time"
+              "en": "Time",
+              "nl": "Tijd",
+              "de": "Zeit",
+              "es": "Hora"
             },
             "example": {
-              "en": "27/12, 22:10"
+              "en": "27/12, 22:10",
+              "nl": "27/12, 22:10",
+              "de": "27/12, 22:10",
+              "es": "27/12, 22:10"
             }
           }
         ],
@@ -235,40 +319,64 @@
       {
         "id": "lock_alert",
         "title": {
-          "en": "The lock raised an alert"
+          "en": "The lock raised an alert",
+          "nl": "Het slot gaf een waarschuwing",
+          "de": "Das Schloss hat einen Alarm ausgelöst",
+          "es": "La cerradura emitió una alerta"
         },
         "hint": {
-          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows."
+          "en": "Starts when Homey reads the event, usually within the interval set in the device settings. Events older than one hour do not start Flows.",
+          "nl": "Start wanneer Homey de gebeurtenis leest, meestal binnen het interval uit de apparaatinstellingen. Gebeurtenissen van meer dan een uur geleden starten geen Flows.",
+          "de": "Startet, wenn Homey das Ereignis liest, meist innerhalb des Intervalls aus den Geräteeinstellungen. Ereignisse, die älter als eine Stunde sind, starten keine Flows.",
+          "es": "Se inicia cuando Homey lee el evento, normalmente dentro del intervalo definido en los ajustes del dispositivo. Los eventos de hace más de una hora no inician Flows."
         },
         "tokens": [
           {
             "name": "user",
             "type": "string",
             "title": {
-              "en": "User"
+              "en": "User",
+              "nl": "Gebruiker",
+              "de": "Benutzer",
+              "es": "Usuario"
             },
             "example": {
-              "en": "Alex"
+              "en": "Alex",
+              "nl": "Alex",
+              "de": "Alex",
+              "es": "Alex"
             }
           },
           {
             "name": "method",
             "type": "string",
             "title": {
-              "en": "Method"
+              "en": "Method",
+              "nl": "Methode",
+              "de": "Methode",
+              "es": "Método"
             },
             "example": {
-              "en": "tampering"
+              "en": "tampering",
+              "nl": "sabotage",
+              "de": "Manipulation",
+              "es": "manipulación"
             }
           },
           {
             "name": "time",
             "type": "string",
             "title": {
-              "en": "Time"
+              "en": "Time",
+              "nl": "Tijd",
+              "de": "Zeit",
+              "es": "Hora"
             },
             "example": {
-              "en": "27/12, 22:10"
+              "en": "27/12, 22:10",
+              "nl": "27/12, 22:10",
+              "de": "27/12, 22:10",
+              "es": "27/12, 22:10"
             }
           }
         ],
@@ -283,10 +391,16 @@
       {
         "id": "became_locked",
         "title": {
-          "en": "The lock became locked"
+          "en": "The lock became locked",
+          "nl": "Het slot werd vergrendeld",
+          "de": "Das Schloss wurde verriegelt",
+          "es": "La cerradura se bloqueó"
         },
         "hint": {
-          "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it."
+          "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it.",
+          "nl": "Start wanneer Homey de status ziet veranderen. Als het slot zichzelf kort na een opening vergrendelt, ziet Homey dat misschien niet.",
+          "de": "Startet, wenn Homey die Statusänderung sieht. Wenn sich das Schloss kurz nach dem Öffnen selbst verriegelt, sieht Homey das möglicherweise nicht.",
+          "es": "Se inicia cuando Homey ve el cambio de estado. Si la cerradura se bloquea sola poco después de abrirse, es posible que Homey no lo vea."
         },
         "args": [
           {
@@ -299,10 +413,16 @@
       {
         "id": "became_unlocked",
         "title": {
-          "en": "The lock became unlocked"
+          "en": "The lock became unlocked",
+          "nl": "Het slot werd ontgrendeld",
+          "de": "Das Schloss wurde entriegelt",
+          "es": "La cerradura se desbloqueó"
         },
         "hint": {
-          "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it: use \"The lock was opened\" for every opening."
+          "en": "Starts when Homey sees the state change. If the lock locks itself soon after an opening, Homey may not see it: use \"The lock was opened\" for every opening.",
+          "nl": "Start wanneer Homey de status ziet veranderen. Als het slot zichzelf kort na een opening vergrendelt, ziet Homey dat misschien niet: gebruik \"Het slot is geopend\" voor elke opening.",
+          "de": "Startet, wenn Homey die Statusänderung sieht. Wenn sich das Schloss kurz nach dem Öffnen selbst verriegelt, sieht Homey das möglicherweise nicht: Verwende \"Das Schloss wurde geöffnet\" für jedes Öffnen.",
+          "es": "Se inicia cuando Homey ve el cambio de estado. Si la cerradura se bloquea sola poco después de abrirse, es posible que Homey no lo vea: usa \"La cerradura se abrió\" para cada apertura."
         },
         "args": [
           {
@@ -317,10 +437,16 @@
       {
         "id": "is_locked",
         "title": {
-          "en": "The lock !{{is|is not}} locked"
+          "en": "The lock !{{is|is not}} locked",
+          "nl": "Het slot !{{is|is niet}} vergrendeld",
+          "de": "Das Schloss !{{ist|ist nicht}} verriegelt",
+          "es": "La cerradura !{{está|no está}} bloqueada"
         },
         "hint": {
-          "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state."
+          "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state.",
+          "nl": "Vraagt het aan het slot via de gateway. Dat duurt enkele seconden en kost één API-aanroep van TTLock. Mislukt als het slot zijn status niet weet.",
+          "de": "Fragt das Schloss über das Gateway. Das dauert einige Sekunden und verbraucht einen API-Aufruf von TTLock. Schlägt fehl, wenn das Schloss seinen Status nicht kennt.",
+          "es": "Pregunta a la cerradura a través del gateway, lo que tarda unos segundos y usa una llamada a la API de TTLock. Falla si la cerradura no conoce su estado."
         },
         "args": [
           {
@@ -335,10 +461,16 @@
       {
         "id": "lock_and_check",
         "title": {
-          "en": "Lock and check"
+          "en": "Lock and check",
+          "nl": "Vergrendelen en controleren",
+          "de": "Verriegeln und prüfen",
+          "es": "Bloquear y comprobar"
         },
         "hint": {
-          "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline."
+          "en": "Locks, then checks that the lock confirms it. If not, the Flow gets an error and a notification is added to the Timeline.",
+          "nl": "Vergrendelt en controleert daarna of het slot dit bevestigt. Zo niet, dan krijgt de Flow een fout en verschijnt er een melding op de tijdlijn.",
+          "de": "Verriegelt und prüft dann, ob das Schloss es bestätigt. Wenn nicht, erhält der Flow einen Fehler und in der Zeitleiste erscheint eine Benachrichtigung.",
+          "es": "Bloquea y después comprueba que la cerradura lo confirme. Si no, el Flow recibe un error y se añade una notificación a la cronología."
         },
         "args": [
           {
@@ -351,10 +483,16 @@
       {
         "id": "unlock_once",
         "title": {
-          "en": "Unlock (auto-lock as usual)"
+          "en": "Unlock (auto-lock as usual)",
+          "nl": "Ontgrendelen (automatisch vergrendelen zoals ingesteld)",
+          "de": "Entriegeln (automatische Verriegelung wie eingestellt)",
+          "es": "Desbloquear (con el bloqueo automático habitual)"
         },
         "hint": {
-          "en": "Does not change auto-lock: if it is on in the lock, the lock locks again by itself. First allow it in the device settings."
+          "en": "Does not change auto-lock: if it is on in the lock, the lock locks again by itself. First allow it in the device settings.",
+          "nl": "Verandert automatisch vergrendelen niet: als dat in het slot aan staat, vergrendelt het slot zichzelf weer. Sta dit eerst toe in de apparaatinstellingen.",
+          "de": "Ändert die automatische Verriegelung nicht: Wenn sie im Schloss eingeschaltet ist, verriegelt es sich wieder von selbst. Erlaube es zuerst in den Geräteeinstellungen.",
+          "es": "No cambia el bloqueo automático: si está activado en la cerradura, esta se vuelve a bloquear sola. Primero permítelo en los ajustes del dispositivo."
         },
         "args": [
           {
@@ -367,13 +505,22 @@
       {
         "id": "unlock_with_pin",
         "title": {
-          "en": "Unlock with a PIN asked by phone"
+          "en": "Unlock with a PIN asked by phone",
+          "nl": "Ontgrendelen met een pincode via de telefoon",
+          "de": "Mit einer per Handy abgefragten PIN entriegeln",
+          "es": "Desbloquear con un PIN pedido en el teléfono"
         },
         "titleFormatted": {
-          "en": "Unlock with PIN [[pin]]"
+          "en": "Unlock with PIN [[pin]]",
+          "nl": "Ontgrendelen met pincode [[pin]]",
+          "de": "Mit PIN [[pin]] entriegeln",
+          "es": "Desbloquear con el PIN [[pin]]"
         },
         "hint": {
-          "en": "This card does not ask for the PIN itself. In an Advanced Flow, put Homey's \"Send a push notification with reply\" card before it and use the Reply tag here. Do not type the PIN here: the Flow would then open without asking anyone. The PIN is the Flow PIN from the app's settings."
+          "en": "This card does not ask for the PIN itself. In an Advanced Flow, put Homey's \"Send a push notification with reply\" card before it and use the Reply tag here. Do not type the PIN here: the Flow would then open without asking anyone. The PIN is the Flow PIN from the app's settings.",
+          "nl": "Deze kaart vraagt zelf niet om de pincode. Zet er in een Advanced Flow de kaart van Homey voor die een pushmelding stuurt en op antwoord wacht, en gebruik hier de tag met het antwoord. Typ de pincode hier niet: de Flow zou dan openen zonder iemand iets te vragen. De pincode is de Flow-pincode uit de instellingen van de app.",
+          "de": "Diese Karte fragt nicht selbst nach der PIN. Setze in einem Advanced Flow die Karte von Homey davor, die eine Push-Nachricht sendet und auf eine Antwort wartet, und verwende hier das Tag mit der Antwort. Gib die PIN nicht hier ein: Der Flow würde sonst öffnen, ohne jemanden zu fragen. Die PIN ist die Flow-PIN aus den Einstellungen der App.",
+          "es": "Esta tarjeta no pide el PIN por sí misma. En un Advanced Flow, pon antes la tarjeta de Homey que envía una notificación push y espera una respuesta, y usa aquí la etiqueta con la respuesta. No escribas el PIN aquí: el Flow abriría sin preguntar a nadie. El PIN es el PIN de Flow de los ajustes de la app."
         },
         "args": [
           {
@@ -385,10 +532,16 @@
             "name": "pin",
             "type": "text",
             "title": {
-              "en": "PIN"
+              "en": "PIN",
+              "nl": "Pincode",
+              "de": "PIN",
+              "es": "PIN"
             },
             "placeholder": {
-              "en": "Reply tag"
+              "en": "Reply tag",
+              "nl": "Tag met het antwoord",
+              "de": "Tag mit der Antwort",
+              "es": "Etiqueta con la respuesta"
             }
           }
         ]
@@ -396,10 +549,16 @@
       {
         "id": "keep_unlocked",
         "title": {
-          "en": "Unlock and keep unlocked"
+          "en": "Unlock and keep unlocked",
+          "nl": "Ontgrendelen en ontgrendeld houden",
+          "de": "Entriegeln und entriegelt lassen",
+          "es": "Desbloquear y mantener desbloqueada"
         },
         "hint": {
-          "en": "Turns on passage mode for all days and hours, then unlocks. Replaces a passage mode schedule made in the TTLock phone app. First allow it in the device settings."
+          "en": "Turns on passage mode for all days and hours, then unlocks. Replaces a passage mode schedule made in the TTLock phone app. First allow it in the device settings.",
+          "nl": "Zet de doorgangsmodus aan voor alle dagen en uren en ontgrendelt daarna. Vervangt een schema voor de doorgangsmodus uit de TTLock-app op je telefoon. Sta dit eerst toe in de apparaatinstellingen.",
+          "de": "Schaltet den Durchgangsmodus für alle Tage und Stunden ein und entriegelt dann. Ersetzt einen Zeitplan für den Durchgangsmodus aus der TTLock-App auf dem Handy. Erlaube es zuerst in den Geräteeinstellungen.",
+          "es": "Activa el modo de paso para todos los días y horas y después desbloquea. Sustituye a un horario del modo de paso creado en la app TTLock del teléfono. Primero permítelo en los ajustes del dispositivo."
         },
         "args": [
           {
@@ -412,10 +571,16 @@
       {
         "id": "stop_keep_unlocked",
         "title": {
-          "en": "Stop keeping unlocked and lock"
+          "en": "Stop keeping unlocked and lock",
+          "nl": "Niet langer ontgrendeld houden en vergrendelen",
+          "de": "Nicht mehr entriegelt lassen und verriegeln",
+          "es": "Dejar de mantener desbloqueada y bloquear"
         },
         "hint": {
-          "en": "Turns off passage mode, locks, then checks that the lock confirms it."
+          "en": "Turns off passage mode, locks, then checks that the lock confirms it.",
+          "nl": "Zet de doorgangsmodus uit, vergrendelt en controleert daarna of het slot dit bevestigt.",
+          "de": "Schaltet den Durchgangsmodus aus, verriegelt und prüft dann, ob das Schloss es bestätigt.",
+          "es": "Desactiva el modo de paso, bloquea y después comprueba que la cerradura lo confirme."
         },
         "args": [
           {
@@ -428,13 +593,22 @@
       {
         "id": "set_auto_lock",
         "title": {
-          "en": "Set auto-lock"
+          "en": "Set auto-lock",
+          "nl": "Automatisch vergrendelen instellen",
+          "de": "Automatische Verriegelung einstellen",
+          "es": "Ajustar el bloqueo automático"
         },
         "titleFormatted": {
-          "en": "Set auto-lock to [[seconds]] seconds"
+          "en": "Set auto-lock to [[seconds]] seconds",
+          "nl": "Automatisch vergrendelen na [[seconds]] seconden",
+          "de": "Automatische Verriegelung auf [[seconds]] Sekunden einstellen",
+          "es": "Ajustar el bloqueo automático a [[seconds]] segundos"
         },
         "hint": {
-          "en": "0 turns auto-lock off. The lock itself decides which values it accepts. First allow it in the device settings."
+          "en": "0 turns auto-lock off. The lock itself decides which values it accepts. First allow it in the device settings.",
+          "nl": "0 zet automatisch vergrendelen uit. Het slot bepaalt zelf welke waarden het accepteert. Sta dit eerst toe in de apparaatinstellingen.",
+          "de": "0 schaltet die automatische Verriegelung aus. Das Schloss entscheidet selbst, welche Werte es akzeptiert. Erlaube es zuerst in den Geräteeinstellungen.",
+          "es": "0 desactiva el bloqueo automático. La propia cerradura decide qué valores acepta. Primero permítelo en los ajustes del dispositivo."
         },
         "args": [
           {
@@ -446,7 +620,10 @@
             "name": "seconds",
             "type": "number",
             "title": {
-              "en": "Seconds"
+              "en": "Seconds",
+              "nl": "Seconden",
+              "de": "Sekunden",
+              "es": "Segundos"
             },
             "min": 0,
             "max": 900,
@@ -460,7 +637,10 @@
   "drivers": [
     {
       "name": {
-        "en": "TTLock lock or gateway"
+        "en": "TTLock lock or gateway",
+        "nl": "TTLock-slot of -gateway",
+        "de": "TTLock-Schloss oder -Gateway",
+        "es": "Cerradura o gateway de TTLock"
       },
       "class": "lock",
       "platforms": [
@@ -514,23 +694,35 @@
           "id": "poll_interval",
           "type": "number",
           "label": {
-            "en": "Check for new events every"
+            "en": "Check for new events every",
+            "nl": "Controleren op nieuwe gebeurtenissen elke",
+            "de": "Nach neuen Ereignissen suchen alle",
+            "es": "Buscar eventos nuevos cada"
           },
           "hint": {
-            "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval. While faster updates (a webhook) work, the app checks every 15 minutes at most."
+            "en": "A free TTLock developer account allows 30,000 API calls per month. One lock checked every 120 seconds uses about 28,000. With more locks, use a longer interval. While faster updates (a webhook) work, the app checks every 15 minutes at most.",
+            "nl": "Met een gratis TTLock-ontwikkelaarsaccount zijn 30.000 API-aanroepen per maand mogelijk. Eén slot dat elke 120 seconden wordt gecontroleerd, gebruikt er ongeveer 28.000. Kies bij meer sloten een langer interval. Zolang snellere updates (een webhook) werken, controleert de app hooguit elke 15 minuten.",
+            "de": "Ein kostenloses TTLock-Entwicklerkonto erlaubt 30.000 API-Aufrufe pro Monat. Ein Schloss, das alle 120 Sekunden geprüft wird, verbraucht etwa 28.000. Wähle bei mehreren Schlössern ein längeres Intervall. Solange schnellere Updates (ein Webhook) funktionieren, prüft die App höchstens alle 15 Minuten.",
+            "es": "Una cuenta gratuita de desarrollador de TTLock permite 30.000 llamadas a la API al mes. Una cerradura comprobada cada 120 segundos usa unas 28.000. Con más cerraduras, usa un intervalo más largo. Mientras funcionen las actualizaciones más rápidas (un webhook), la app comprueba como máximo cada 15 minutos."
           },
           "value": 120,
           "min": 120,
           "max": 3600,
           "units": {
-            "en": "seconds"
+            "en": "seconds",
+            "nl": "seconden",
+            "de": "Sekunden",
+            "es": "segundos"
           }
         },
         {
           "id": "notify_opened",
           "type": "checkbox",
           "label": {
-            "en": "Notify every time the lock is opened"
+            "en": "Notify every time the lock is opened",
+            "nl": "Melding bij elke opening van het slot",
+            "de": "Bei jedem Öffnen des Schlosses benachrichtigen",
+            "es": "Avisar cada vez que se abra la cerradura"
           },
           "value": true
         },
@@ -538,7 +730,10 @@
           "id": "notify_problems",
           "type": "checkbox",
           "label": {
-            "en": "Notify denied access and alerts"
+            "en": "Notify denied access and alerts",
+            "nl": "Melding bij geweigerde toegang en waarschuwingen",
+            "de": "Bei verweigertem Zugang und Alarmen benachrichtigen",
+            "es": "Avisar de accesos denegados y alertas"
           },
           "value": true
         },
@@ -546,7 +741,10 @@
           "id": "notify_unavailable",
           "type": "checkbox",
           "label": {
-            "en": "Notify when the lock becomes unavailable, and when it is back"
+            "en": "Notify when the lock becomes unavailable, and when it is back",
+            "nl": "Melding als het slot niet beschikbaar is en als het terug is",
+            "de": "Benachrichtigen, wenn das Schloss nicht verfügbar ist und wenn es zurück ist",
+            "es": "Avisar cuando la cerradura deje de estar disponible y cuando vuelva"
           },
           "value": true
         },
@@ -554,10 +752,16 @@
           "id": "allow_flow_open",
           "type": "checkbox",
           "label": {
-            "en": "I understand the risk: allow unlocking without a PIN"
+            "en": "I understand the risk: allow unlocking without a PIN",
+            "nl": "Ik begrijp het risico: ontgrendelen zonder pincode toestaan",
+            "de": "Ich verstehe das Risiko: Entriegeln ohne PIN erlauben",
+            "es": "Entiendo el riesgo: permitir desbloquear sin PIN"
           },
           "hint": {
-            "en": "Allows Flows, and the lock button if you show it, to unlock. Anyone who can use them on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works."
+            "en": "Allows Flows, and the lock button if you show it, to unlock. Anyone who can use them on this Homey can then open the door without a PIN, and a mistake in a Flow can leave it unlocked. Also needed to keep it unlocked and to change auto-lock. Locking from a Flow always works.",
+            "nl": "Hiermee mogen Flows, en de slotknop als je die toont, ontgrendelen. Iedereen die ze op deze Homey kan gebruiken, kan de deur dan zonder pincode openen, en door een fout in een Flow kan hij ontgrendeld blijven. Ook nodig om het slot ontgrendeld te houden en automatisch vergrendelen te wijzigen. Vergrendelen vanuit een Flow werkt altijd.",
+            "de": "Erlaubt Flows und der Schlosstaste, falls du sie anzeigst, das Entriegeln. Wer sie auf diesem Homey benutzen kann, kann die Tür dann ohne PIN öffnen, und ein Fehler in einem Flow kann sie entriegelt lassen. Auch nötig, um das Schloss entriegelt zu lassen und die automatische Verriegelung zu ändern. Verriegeln aus einem Flow funktioniert immer.",
+            "es": "Permite que los Flows, y el botón de la cerradura si lo muestras, desbloqueen. Cualquiera que pueda usarlos en este Homey podrá abrir la puerta sin PIN, y un error en un Flow puede dejarla desbloqueada. También es necesario para mantenerla desbloqueada y para cambiar el bloqueo automático. Bloquear desde un Flow siempre funciona."
           },
           "value": false
         },
@@ -565,10 +769,16 @@
           "id": "show_lock_button",
           "type": "checkbox",
           "label": {
-            "en": "Show the lock button"
+            "en": "Show the lock button",
+            "nl": "Slotknop tonen",
+            "de": "Schlosstaste anzeigen",
+            "es": "Mostrar el botón de la cerradura"
           },
           "hint": {
-            "en": "Adds Homey's large lock button to the device. It always locks. It only unlocks if you also allow unlocking without a PIN, and then a single tap opens the door. When off, the button is removed and the state is still shown as text. Flows that use Homey's own cards for this button stop working when it is removed."
+            "en": "Adds Homey's large lock button to the device. It always locks. It only unlocks if you also allow unlocking without a PIN, and then a single tap opens the door. When off, the button is removed and the state is still shown as text. Flows that use Homey's own cards for this button stop working when it is removed.",
+            "nl": "Voegt de grote slotknop van Homey toe aan het apparaat. Vergrendelen kan altijd. Ontgrendelen kan alleen als je ook ontgrendelen zonder pincode toestaat, en dan opent één tik de deur. Als dit uit staat, wordt de knop verwijderd en blijft de status als tekst zichtbaar. Flows met Homey's eigen kaarten voor deze knop werken niet meer als hij wordt verwijderd.",
+            "de": "Fügt dem Gerät die große Schlosstaste von Homey hinzu. Verriegeln geht immer. Entriegeln geht nur, wenn du auch das Entriegeln ohne PIN erlaubst, und dann öffnet ein einziges Tippen die Tür. Wenn dies ausgeschaltet ist, wird die Taste entfernt und der Status weiterhin als Text angezeigt. Flows mit Homeys eigenen Karten für diese Taste funktionieren nicht mehr, wenn sie entfernt wird.",
+            "es": "Añade al dispositivo el botón grande de cerradura de Homey. Siempre bloquea. Solo desbloquea si además permites desbloquear sin PIN, y entonces un solo toque abre la puerta. Si está desactivado, el botón se quita y el estado se sigue mostrando como texto. Los Flows que usan las tarjetas propias de Homey para este botón dejan de funcionar cuando se quita."
           },
           "value": false
         }
@@ -578,7 +788,10 @@
   "widgets": {
     "keypad": {
       "name": {
-        "en": "Lock keypad"
+        "en": "Lock keypad",
+        "nl": "Toetsenblok voor slot",
+        "de": "Tastenfeld für das Schloss",
+        "es": "Teclado de la cerradura"
       },
       "height": 372,
       "settings": [
@@ -586,7 +799,10 @@
           "id": "lock",
           "type": "autocomplete",
           "title": {
-            "en": "Lock"
+            "en": "Lock",
+            "nl": "Slot",
+            "de": "Schloss",
+            "es": "Cerradura"
           }
         }
       ],
@@ -607,7 +823,10 @@
     "ttlock_connection": {
       "type": "string",
       "title": {
-        "en": "Connection"
+        "en": "Connection",
+        "nl": "Verbinding",
+        "de": "Verbindung",
+        "es": "Conexión"
       },
       "getable": true,
       "setable": false,
@@ -618,7 +837,10 @@
     "ttlock_last_event": {
       "type": "string",
       "title": {
-        "en": "Last event"
+        "en": "Last event",
+        "nl": "Laatste gebeurtenis",
+        "de": "Letztes Ereignis",
+        "es": "Último evento"
       },
       "getable": true,
       "setable": false,
@@ -629,7 +851,10 @@
     "ttlock_last_time": {
       "type": "string",
       "title": {
-        "en": "Last event time"
+        "en": "Last event time",
+        "nl": "Tijd van laatste gebeurtenis",
+        "de": "Zeit des letzten Ereignisses",
+        "es": "Hora del último evento"
       },
       "getable": true,
       "setable": false,
@@ -640,7 +865,10 @@
     "ttlock_last_user": {
       "type": "string",
       "title": {
-        "en": "Last user"
+        "en": "Last user",
+        "nl": "Laatste gebruiker",
+        "de": "Letzter Benutzer",
+        "es": "Último usuario"
       },
       "getable": true,
       "setable": false,
@@ -651,7 +879,10 @@
     "ttlock_lock_count": {
       "type": "number",
       "title": {
-        "en": "Locks in reach"
+        "en": "Locks in reach",
+        "nl": "Sloten binnen bereik",
+        "de": "Schlösser in Reichweite",
+        "es": "Cerraduras al alcance"
       },
       "getable": true,
       "setable": false,
@@ -663,7 +894,10 @@
     "ttlock_state": {
       "type": "string",
       "title": {
-        "en": "State"
+        "en": "State",
+        "nl": "Status",
+        "de": "Status",
+        "es": "Estado"
       },
       "getable": true,
       "setable": false,

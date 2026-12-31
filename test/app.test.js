@@ -1174,6 +1174,57 @@ test('the state is read again right after the auto-lock time of the lock', async
   assert.ok(!JSON.stringify(env.app.getLog?.() || '').includes('999111'));
 });
 
+test('every text is translated into every language', () => {
+  const root = path.join(__dirname, '..');
+  const read = file => JSON.parse(fs.readFileSync(path.join(root, file), 'utf8'));
+  const flat = (node, at = '') => Object.entries(node).flatMap(([key, value]) => (
+    typeof value === 'string' ? [[`${at}${key}`, value]] : flat(value, `${at}${key}.`)));
+  const marks = text => (text.match(/__\w+?__|\[\[\w+\]\]|!\{\{|euopen[\w./]*\w/g) || []).sort();
+  const languages = ['nl', 'de', 'es'];
+  const english = flat(locale);
+  for (const language of languages) {
+    const texts = Object.fromEntries(flat(read(`locales/${language}.json`)));
+    assert.deepEqual(Object.keys(texts).sort(), english.map(([key]) => key).sort(), language);
+    for (const [key, text] of english) assert.deepEqual(marks(texts[key]), marks(text), `${language} ${key}`);
+    assert.ok(fs.existsSync(path.join(root, `README.${language}.txt`)));
+  }
+
+  const files = ['.homeycompose/app.json', 'widgets/keypad/widget.compose.json',
+    ...fs.readdirSync(path.join(root, '.homeycompose/capabilities')).map(name => `.homeycompose/capabilities/${name}`),
+    ...['driver', 'driver.flow', 'driver.settings'].map(name => `drivers/lock/${name}.compose.json`)];
+  let found = 0;
+  const check = node => {
+    if (!node || typeof node !== 'object') return;
+    if (typeof node.en === 'string' && node.en !== 'TTLock Guard') {
+      found++;
+      for (const language of languages) {
+        assert.ok(node[language], `${language}: ${node.en}`);
+        assert.deepEqual(marks(node[language]), marks(node.en), `${language}: ${node.en}`);
+      }
+    }
+    Object.values(node).forEach(check);
+  };
+  files.forEach(file => check(read(file)));
+  assert.ok(found > 60);
+
+  const settings = read('drivers/lock/driver.settings.compose.json');
+  const { label } = settings.find(({ id }) => id === 'allow_flow_open');
+  for (const language of ['en', ...languages]) {
+    assert.ok(read(`locales/${language}.json`).flow.not_allowed.includes(label[language]), 'names the real setting');
+  }
+});
+
+test('the way it was opened is shown in the language of this Homey', async t => {
+  const { device } = await paired(t);
+  for (let type = 1; type <= 100; type++) {
+    const event = describeRecord({ type, success: true });
+    assert.equal(device._method(event), event.description);
+  }
+  const dutch = require('../locales/nl.json');
+  device.homey.__ = key => key.split('.').reduce((node, part) => node[part], dutch);
+  assert.equal(device._method(describeRecord({ type: 12, success: true })), 'op afstand via de gateway');
+});
+
 test('API calls are counted per month, also over a restart', async t => {
   const { server, env: { app, settings }, device } = await paired(t);
   await device.poll();

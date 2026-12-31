@@ -1,7 +1,10 @@
 {
   "type": "number",
   "title": {
-    "en": "Locks in reach"
+    "en": "Locks in reach",
+    "nl": "Sloten binnen bereik",
+    "de": "Schlösser in Reichweite",
+    "es": "Cerraduras al alcance"
   },
   "getable": true,
   "setable": false,

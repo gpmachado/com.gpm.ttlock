@@ -1,6 +1,6 @@
 {
   "type": "string",
-  "title": { "en": "Last event" },
+  "title": { "en": "Last event", "nl": "Laatste gebeurtenis", "de": "Letztes Ereignis", "es": "Último evento" },
   "getable": true,
   "setable": false,
   "insights": false,

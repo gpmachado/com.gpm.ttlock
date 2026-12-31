@@ -1,7 +1,10 @@
 {
   "type": "string",
   "title": {
-    "en": "Connection"
+    "en": "Connection",
+    "nl": "Verbinding",
+    "de": "Verbindung",
+    "es": "Conexión"
   },
   "getable": true,
   "setable": false,

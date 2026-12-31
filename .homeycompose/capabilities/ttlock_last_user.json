@@ -1,6 +1,6 @@
 {
   "type": "string",
-  "title": { "en": "Last user" },
+  "title": { "en": "Last user", "nl": "Laatste gebruiker", "de": "Letzter Benutzer", "es": "Último usuario" },
   "getable": true,
   "setable": false,
   "insights": false,

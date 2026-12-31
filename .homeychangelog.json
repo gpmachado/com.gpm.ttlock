@@ -1,23 +1,8 @@
 {
   "0.1.0": {
-    "en": "First version: monitor TTLock locks"
-  },
-  "0.2.0": {
-    "en": "Flow cards to lock, unlock, keep unlocked, set auto-lock and check whether the lock is locked. Opening from a Flow is off until you allow it."
-  },
-  "0.3.0": {
-    "en": "Flow card to unlock with a PIN, for example one asked for with Homey's Ask a Question card. It has its own PIN, separate from the keypad."
-  },
-  "0.3.1": {
-    "en": "Commands for several locks on the same gateway are now sent one at a time."
-  },
-  "0.4.0": {
-    "en": "Shows whether the lock is locked and its signal strength. Locks and gateways can be added together, and adding more later no longer asks for your password. New icons."
-  },
-  "0.5.0": {
-    "en": "Shows Locked or Unlocked as the device status. Your TTLock account stays connected until you disconnect it in the app's settings. The Flow cards Lock and Unlock have new names: add them again to your Flows."
-  },
-  "0.6.0": {
-    "en": "New name: TTLock Guard. The lock button is now hidden: turn it on in the device settings. Homey's own Locked and Unlocked cards disappear with it, so use the new cards The lock became locked and The lock became unlocked. Optional faster updates from TTLock, alerts when the lock fails to lock or unlock, and a counter of API calls."
+    "en": "First version: see who opened your TTLock lock, use it in Flows and open it safely with a PIN.",
+    "nl": "Eerste versie: zie wie je TTLock-slot heeft geopend, gebruik het in Flows en open het veilig met een pincode.",
+    "de": "Erste Version: Sieh, wer dein TTLock-Schloss geöffnet hat, verwende es in Flows und öffne es sicher mit einer PIN.",
+    "es": "Primera versión: mira quién abrió tu cerradura TTLock, úsala en Flows y ábrela de forma segura con un PIN."
   }
 }

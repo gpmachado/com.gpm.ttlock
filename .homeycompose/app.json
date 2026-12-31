@@ -1,6 +1,6 @@
 {
   "id": "com.gpm.ttlock",
-  "version": "0.6.0",
+  "version": "0.1.0",
   "compatibility": ">=12.3.0",
   "sdk": 3,
   "platforms": [
@@ -10,7 +10,10 @@
     "en": "TTLock Guard"
   },
   "description": {
-    "en": "See who opened your lock, and open it safely with a PIN"
+    "en": "See who opened your lock, and open it safely with a PIN",
+    "nl": "Zie wie je slot heeft geopend en open het veilig met een pincode",
+    "de": "Sieh, wer dein Schloss geöffnet hat, und öffne es sicher mit einer PIN",
+    "es": "Mira quién abrió tu cerradura y ábrela de forma segura con un PIN"
   },
   "category": [
     "security"
