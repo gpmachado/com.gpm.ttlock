@@ -88,7 +88,7 @@ class TTLockApp extends Homey.App {
     }
     const device = this.homey.drivers.getDriver('lock').getLockDevices()
       .find(candidate => candidate.getData().id === lockId);
-    this.debug(`Webhook received${device ? '' : ' for a lock that is not in Homey'}`);
+    this.debug(`Webhook received${device ? '' : ` for a lock that is not in Homey, number ending in ${lockId.slice(-3)}`}`);
     if (device) device.checkNow();
   }
 

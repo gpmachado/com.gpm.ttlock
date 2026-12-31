@@ -78,6 +78,7 @@ async function cloud(t) {
       if (req.url === '/v3/lock/queryOpenState') {
         return reply(state.stateError ? { errcode: state.stateError, errmsg: 'no' } : { state: state.openState });
       }
+      if (req.url === '/v3/lock/detail') return reply({ autoLockTime: state.autoLock, noKeyPwd: '999111' });
       if (req.url === '/v3/gateway/list') return page(state.gateways);
       if (req.url === '/v3/gateway/listByLock') return reply({ list: state.near });
       if (req.url === '/v3/lockRecord/list') {
@@ -372,7 +373,7 @@ test('the account stays connected until the user disconnects it', async t => {
 });
 
 test('the lock button is hidden by default, and unlocks only with permission', async t => {
-  const { server, device } = await paired(t);
+  const { server, env, device } = await paired(t);
   const show = value => device.onSettings({ newSettings: { show_lock_button: value }, changedKeys: ['show_lock_button'] });
   await device.poll();
   device.deviceSettings.allow_flow_open = true;
@@ -397,6 +398,15 @@ test('the lock button is hidden by default, and unlocks only with permission', a
   assert.equal(server.opened.length, 1, 'taking the permission back works at once');
   await device.set.locked(true);
   assert.equal(server.commands.at(-1).name, 'lock');
+  assert.equal(device.locked, false, 'the button does not wait for the check');
+  await device.commands;
+  assert.equal(device.locked, true);
+  server.openState = 1;
+  await device.set.locked(true);
+  await device.commands;
+  await new Promise(resolve => { setImmediate(resolve); });
+  assert.equal(device.values.locked, false, 'shows the real state when it did not lock');
+  assert.match(env.notifications.at(-1), /may not be locked/);
   server.openState = 2;
   device.stateDue = 0;
   await device.poll();
@@ -406,6 +416,31 @@ test('the lock button is hidden by default, and unlocks only with permission', a
   assert.ok(!device.hasCapability('locked'));
   await show(true);
   assert.ok(device.hasCapability('locked'));
+});
+
+test('the lock button works when Homey is slow to accept it', async t => {
+  const { server, device } = await paired(t);
+  const show = value => device.onSettings({ newSettings: { show_lock_button: value }, changedKeys: ['show_lock_button'] });
+  await device.poll();
+  const invalid = () => { throw new Error('Invalid Capability: locked'); };
+  const { registerCapabilityListener: register, setCapabilityOptions: setOptions } = device;
+  let rejections = 2;
+  device.getCapabilityOptions = invalid;
+  device.setCapabilityOptions = invalid;
+  device.registerCapabilityListener = (...args) => (rejections-- > 0 ? invalid() : register(...args));
+  const { setTimeout: later } = device.homey;
+  t.after(() => { device.homey.setTimeout = later; });
+  device.homey.setTimeout = (callback, delay) => (delay === 1000 ? setImmediate(callback) : null);
+  await show(true);
+  assert.equal(device.values.locked, true);
+  device.deviceSettings.allow_flow_open = true;
+  await device.set.locked(false);
+  assert.deepEqual(server.opened, ['7']);
+
+  device.setCapabilityOptions = setOptions;
+  device.lockButtonReady = false;
+  device.registerCapabilityListener = invalid;
+  await assert.rejects(show(true), /Invalid Capability/, 'a lasting problem is reported');
 });
 
 test('an update removes the button that 0.5.0 always showed', async t => {
@@ -1108,6 +1143,35 @@ test('the webhook keeps trying until the cloud of Homey answers', async t => {
   await app._connectWebhook(60000);
   assert.equal(app.getWebhook().failed, false);
   assert.match(app.getWebhook().url, /homey1$/);
+});
+
+test('the state is read again right after the auto-lock time of the lock', async t => {
+  const { server, env, device } = await paired(t);
+  const delays = [];
+  device._schedule = delay => delays.push(delay);
+  const details = () => server.calls.filter(c => c.url === '/v3/lock/detail').length;
+  const wait = async () => {
+    await device.unlock();
+    return Math.round((device.openUntil - Date.now()) / 1000);
+  };
+  assert.equal(await wait(), 35, 'not known yet');
+  server.autoLock = 10;
+  await device._run();
+  await device._run();
+  assert.equal(details(), 1, 'asked once a day');
+  assert.equal(await wait(), 13);
+  device.deviceSettings.allow_flow_open = true;
+  await env.listeners.set_auto_lock({ device, seconds: 60 });
+  assert.equal(await wait(), 63);
+  await env.listeners.set_auto_lock({ device, seconds: 900 });
+  assert.equal(await wait(), 300);
+  await env.listeners.set_auto_lock({ device, seconds: 0 });
+  assert.equal(await wait(), 35);
+  server.autoLock = -1;
+  device.autoLockAt = 0;
+  await device._run();
+  assert.equal(device.autoLock, 0);
+  assert.ok(!JSON.stringify(env.app.getLog?.() || '').includes('999111'));
 });
 
 test('API calls are counted per month, also over a restart', async t => {

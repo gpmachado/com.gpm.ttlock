@@ -41,6 +41,7 @@
     <p data-i18n="webhook.intro"></p>
     <textarea class="homey-form-textarea" id="webhookUrl" rows="4" readonly style="word-break: break-all; -webkit-user-select: text; user-select: text;"></textarea>
     <button class="homey-button-secondary-shadow-full" id="copyWebhook" type="button" data-i18n="webhook.copy"></button>
+    <p id="copyState"></p>
   </div>
   <p id="webhookState"></p>
 
@@ -149,16 +150,30 @@
         });
       }
 
-      document.getElementById('copyWebhook').addEventListener('click', function (event) {
-        var button = event.currentTarget;
-        var field = document.getElementById('webhookUrl');
+      // Both ways are tried within the tap: phones and browsers each block a different one.
+      function copyText(field) {
+        var text = field.value;
+        var written = false;
+        function onCopy(event) {
+          if (!event.clipboardData) return;
+          event.clipboardData.setData('text/plain', text);
+          event.preventDefault();
+          written = true;
+        }
         field.focus();
-        field.setSelectionRange(0, field.value.length);
-        // The settings page runs in a frame, where navigator.clipboard is often blocked.
-        var copied = false;
-        try { copied = document.execCommand('copy'); } catch (err) { copied = false; }
-        button.textContent = Homey.__(copied ? 'webhook.copied' : 'webhook.copyFailed');
-        setTimeout(function () { button.textContent = Homey.__('webhook.copy'); }, 3000);
+        field.setSelectionRange(0, text.length);
+        document.addEventListener('copy', onCopy);
+        try { written = document.execCommand('copy') && written; } catch (err) { written = false; }
+        document.removeEventListener('copy', onCopy);
+        if (!navigator.clipboard || !navigator.clipboard.writeText) return Promise.resolve(written);
+        return navigator.clipboard.writeText(text).then(function () { return true; }, function () { return written; });
+      }
+
+      document.getElementById('copyWebhook').addEventListener('click', function () {
+        // The address stays selected, so that it can also be copied by hand.
+        copyText(document.getElementById('webhookUrl')).then(function (copied) {
+          document.getElementById('copyState').textContent = Homey.__(copied ? 'webhook.copied' : 'webhook.copyFailed');
+        });
       });
 
       function disconnect(id) {

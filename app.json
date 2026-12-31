@@ -351,10 +351,10 @@
       {
         "id": "unlock_once",
         "title": {
-          "en": "Unlock once"
+          "en": "Unlock (auto-lock as usual)"
         },
         "hint": {
-          "en": "Unlocks once. If auto-lock is on, the lock locks again by itself. First allow it in the device settings."
+          "en": "Does not change auto-lock: if it is on in the lock, the lock locks again by itself. First allow it in the device settings."
         },
         "args": [
           {

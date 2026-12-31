@@ -76,7 +76,7 @@ Openings from the keypad appear as *remotely through the gateway*, under the TTL
 | Then: Lock and check | No |
 | Then: Stop keeping unlocked and lock | No |
 | Then: Unlock with a PIN asked by phone | No, but it needs the Flow PIN |
-| Then: Unlock once | Yes |
+| Then: Unlock (auto-lock as usual) | Yes |
 | Then: Unlock and keep unlocked | Yes |
 | Then: Set auto-lock to ... seconds (0 is off) | Yes |
 

@@ -134,7 +134,7 @@
     "never": "Nothing received since the app started.",
     "last": "Last received:",
     "copy": "Copy address",
-    "copied": "Copied",
-    "copyFailed": "Could not copy. Select the text above."
+    "copied": "Copied. If nothing is pasted, hold or right-click the address above and choose Copy.",
+    "copyFailed": "This screen does not allow copying with a button. Hold or right-click the address above and choose Copy."
   }
 }
