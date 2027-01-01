@@ -2,7 +2,7 @@
 
 See who opened your TTLock lock, how and when. Optionally, open it with a PIN from a Homey dashboard.
 
-This is a community app. It is not made or endorsed by TTLock, and it is not in the Homey App Store.
+This is a community app. It is not made or endorsed by TTLock, and it is available as a test version in the Homey App Store.
 
 <img src="widgets/keypad/preview-dark.png" alt="Lock keypad widget" width="260">
 
@@ -23,7 +23,6 @@ This is a community app. It is not made or endorsed by TTLock, and it is not in 
 - A TTLock lock with a TTLock gateway, such as the G2. Locks with built-in Wi-Fi should also work.
 - An account in the TTLock phone app, with the lock already added.
 - A free TTLock developer key (Client ID and Client Secret), explained below.
-- A computer with [Node.js](https://nodejs.org) and Git, to install the app.
 
 ## 1. Get a Client ID and Client Secret
 
@@ -37,6 +36,12 @@ TTLock requires a key for every application that uses its cloud. The free Basic 
 Keep the Client Secret private. Do not post it in issues or forum topics.
 
 ## 2. Install the app
+
+Open the [test version in the Homey App Store](https://homey.app/a/com.gpm.ttlock/test/) and choose **Install**.
+
+If you installed an earlier version from the source code, delete that app from Homey first. This also removes its devices, key and PINs from Homey, so you need to set them up again and select the lock again in your Flows. The lock itself does not change.
+
+To install from the source code instead, you need a computer with [Node.js](https://nodejs.org) and Git:
 
 ```bash
 npm install --global homey
