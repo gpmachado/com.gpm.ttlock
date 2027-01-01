@@ -78,6 +78,11 @@ async function cloud(t) {
       if (req.url === '/v3/lock/queryOpenState') {
         return reply(state.stateError ? { errcode: state.stateError, errmsg: 'no' } : { state: state.openState });
       }
+      if (req.url === '/v3/lock/detail' && state.detailDown) {
+        res.statusCode = 502;
+        return res.end('bad gateway');
+      }
+      if (req.url === '/v3/lock/detail' && state.detailError) return reply({ errcode: state.detailError, errmsg: 'no' });
       if (req.url === '/v3/lock/detail') return reply({ autoLockTime: state.autoLock, noKeyPwd: '999111' });
       if (req.url === '/v3/gateway/list') return page(state.gateways);
       if (req.url === '/v3/gateway/listByLock') return reply({ list: state.near });
@@ -290,6 +295,9 @@ test('passcodes and card numbers never leave the client', async t => {
   };
   assert.equal(await user({ username: '445566' }), '', 'a passcode sent only as the name');
   assert.equal(await user({ username: 'Alex' }), 'Alex');
+  for (const recordType of [34, 53, 78, 92]) {
+    assert.equal(await user({ recordType, username: '445566' }), '', `a passcode as the name of type ${recordType}`);
+  }
   assert.equal(await user({ username: '5511999998888' }), '5511999998888', 'a phone number is a name');
 });
 
@@ -1172,6 +1180,36 @@ test('the state is read again right after the auto-lock time of the lock', async
   await device._run();
   assert.equal(device.autoLock, 0);
   assert.ok(!JSON.stringify(env.app.getLog?.() || '').includes('999111'));
+});
+
+test('the auto-lock time is asked again in an hour after an outage, and the next day when it is refused', async t => {
+  const { server, device } = await paired(t);
+  device._schedule = () => {};
+  const HOUR = 60 * 60 * 1000;
+  const details = () => server.calls.filter(c => c.url === '/v3/lock/detail').length;
+  const later = async ms => {
+    device.autoLockAt -= ms;
+    await device._run();
+  };
+  server.autoLock = 10;
+  server.detailDown = true;
+  await device._run();
+  assert.equal(device.available, true);
+  await device._run();
+  assert.equal(details(), 1, 'not on every check');
+  server.detailDown = false;
+  await later(HOUR);
+  assert.equal(details(), 2);
+  assert.equal(device.autoLock, 10);
+
+  server.detailError = -2018;
+  await later(24 * HOUR);
+  assert.equal(details(), 3);
+  assert.equal(device.autoLock, 10, 'the last known time is kept');
+  await later(HOUR);
+  assert.equal(details(), 3, 'a refusal does not use up the API limit');
+  await later(23 * HOUR);
+  assert.equal(details(), 4);
 });
 
 test('every text is translated into every language', () => {

@@ -31,6 +31,7 @@ const RELOCK_DELAY_MAX = 5 * MINUTE;
 // Time for the bolt to move after the auto-lock time.
 const RELOCK_MARGIN = 3 * 1000;
 const AUTO_LOCK_INTERVAL = 24 * 60 * MINUTE;
+const AUTO_LOCK_RETRY = 60 * MINUTE;
 // Anyone who knows the webhook's address can call it, so it may not use up the API limit.
 const MAX_CALLBACKS = 30;
 // While callbacks arrive, regular checks are only a safety net.
@@ -280,7 +281,9 @@ class LockDevice extends Homey.Device {
       this.autoLock = await client.getAutoLock(lockId);
       this.homey.app.debug(`Auto-lock: ${this.autoLock === null ? 'unknown' : `${this.autoLock} s`}`);
     } catch (err) {
-      // Not every account may read it: the default delay is used instead.
+      // Not every account may read it: the default delay is used instead, and asking again soon is no use.
+      if (err.kind === 'api') return;
+      this.autoLockAt -= AUTO_LOCK_INTERVAL - AUTO_LOCK_RETRY;
       if (['session', 'client', 'limit'].includes(err.kind)) throw err;
     }
   }
