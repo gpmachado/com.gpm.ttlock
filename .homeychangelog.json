@@ -4,5 +4,11 @@
     "nl": "Eerste versie: zie wie je TTLock-slot heeft geopend, gebruik het in Flows en open het veilig met een pincode.",
     "de": "Erste Version: Sieh, wer dein TTLock-Schloss geöffnet hat, verwende es in Flows und öffne es sicher mit einer PIN.",
     "es": "Primera versión: mira quién abrió tu cerradura TTLock, úsala en Flows y ábrela de forma segura con un PIN."
+  },
+  "0.1.1": {
+    "en": "Clearer name for the Flow card that asks the lock if it is locked. Digits of a wrong passcode are no longer shown.",
+    "nl": "Duidelijkere naam voor de Flow-kaart die het slot vraagt of het vergrendeld is. Cijfers van een verkeerde pincode worden niet meer getoond.",
+    "de": "Klarerer Name für die Flow-Karte, die das Schloss fragt, ob es verriegelt ist. Ziffern eines falschen Codes werden nicht mehr angezeigt.",
+    "es": "Nombre más claro para la tarjeta de Flow que pregunta a la cerradura si está bloqueada. Ya no se muestran los dígitos de un código incorrecto."
   }
 }

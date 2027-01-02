@@ -336,10 +336,10 @@
     {
       "id": "is_locked",
       "title": {
-        "en": "The lock !{{is|is not}} locked",
-        "nl": "Het slot !{{is|is niet}} vergrendeld",
-        "de": "Das Schloss !{{ist|ist nicht}} verriegelt",
-        "es": "La cerradura !{{está|no está}} bloqueada"
+        "en": "The lock confirms it !{{is|is not}} locked",
+        "nl": "Het slot bevestigt dat het !{{vergrendeld|niet vergrendeld}} is",
+        "de": "Das Schloss bestätigt, dass es !{{verriegelt|nicht verriegelt}} ist",
+        "es": "La cerradura confirma que !{{está|no está}} bloqueada"
       },
       "hint": {
         "en": "Asks the lock through the gateway, which takes a few seconds and uses one TTLock API call. Fails if the lock does not know its state.",

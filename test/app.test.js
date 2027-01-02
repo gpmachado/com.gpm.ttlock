@@ -298,6 +298,10 @@ test('passcodes and card numbers never leave the client', async t => {
   for (const recordType of [34, 53, 78, 92]) {
     assert.equal(await user({ recordType, username: '445566' }), '', `a passcode as the name of type ${recordType}`);
   }
+  for (const recordType of [4, 7, 48]) {
+    assert.equal(await user({ recordType, success: 0, username: '123***' }), '', `a partly hidden passcode of type ${recordType}`);
+  }
+  assert.equal(await user({ username: 'Alex*' }), 'Alex*', 'a name with an asterisk');
   assert.equal(await user({ username: '5511999998888' }), '5511999998888', 'a phone number is a name');
 });
 

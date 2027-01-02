@@ -77,7 +77,7 @@ Openings from the keypad appear as *remotely through the gateway*, under the TTL
 | --- | --- |
 | When: The lock became locked | No |
 | When: The lock became unlocked | No |
-| And: The lock is locked | No |
+| And: The lock confirms it is locked | No |
 | Then: Lock and check | No |
 | Then: Stop keeping unlocked and lock | No |
 | Then: Unlock with a PIN asked by phone | No, but it needs the Flow PIN |
